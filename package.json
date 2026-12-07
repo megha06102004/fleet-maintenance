@@ -1,0 +1,16 @@
+{
+  "name": "fleet-maintenance",
+  "private": true,
+  "type": "module",
+  "workspaces": ["apps/api", "apps/web"],
+  "engines": { "node": "24.23.0", "npm": "11.21.3" },
+  "packageManager": "npm@11.21.3",
+  "scripts": {
+    "dev": "node --watch scripts/dev.mjs",
+    "typecheck": "npm run typecheck --workspaces",
+    "build": "npm run build --workspaces",
+    "start": "node apps/api/dist/server.js",
+    "smoke": "npm run build && node --test scripts/smoke.mjs"
+  },
+  "devDependencies": { "typescript": "6.0.3", "vite": "8.4.1" }
+}

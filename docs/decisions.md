@@ -6,7 +6,7 @@ Log the decisions that actually shaped this codebase — at least five real trad
 
 - **Chose:** MongoDB, Express, React, and Node.js.
 - **Rejected for this baseline:** Continuing to design against multiple storage/stack options.
-- **Why:** The confirmed stack gives schema, transaction and deployment research one concrete target. Versions and topology are still proposals.
+- **Why:** The confirmed stack gives schema, transaction and deployment research one concrete target. FM-002 pinned the application toolchain; MongoDB and deployment topology are still proposals.
 
 ## Decision 2 — Preserve the supplied assignment baseline
 
@@ -20,10 +20,14 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Rejected:** A profile-wide install, automatic Git hooks, and semantic or hosted indexing for this increment.
 - **Why:** Reviewers can audit the integration without installing hooks, sharing repository data, or committing derived graph output.
 
-## Decision 4 — Pending a real trade-off
+## Decision 4 — TypeScript modular monolith with one production origin
 
-Candidates to revisit: transaction-backed timelines and odometer history; resolve constraints and runtime permissions with implementation evidence.
+- **Chose:** Separate React/Vite and Express workspaces in one codebase, with Express serving the compiled client and API from one origin and Vite proxying API calls locally.
+- **Rejected:** Independent frontend and backend production origins or separate domain services for the first slice.
+- **Why:** A single origin avoids cross-origin setup and keeps the same relative client URL in both modes. Workspace boundaries separate browser and server tooling. Domain modules can grow inside the API without separate deploys.
 
-## Decision 5 — Pending a real trade-off
+## Decision 5 — Pin the runtime and workspace install
 
-Candidates to revisit: service-cycle identity and date reconciliation under free-tier sleep.
+- **Chose:** Node 24 LTS (`24.23.0`), npm `11.21.3`, exact engine checks, and one npm workspace lockfile installed with `npm ci`.
+- **Rejected:** Floating Node/npm versions and per-app lockfiles.
+- **Why:** The pinned runtime supports Vite 8 and Express 5; one root resolution makes scripted verification reproducible. Runtime upgrades require updating the pin and rerunning both workspace checks. See the [Node release schedule](https://nodejs.org/en/about/previous-releases), [Vite requirements](https://vite.dev/guide/), and [Express 5 migration guide](https://expressjs.com/en/guide/migrating-5/).

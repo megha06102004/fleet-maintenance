@@ -61,3 +61,21 @@ The one-shot client also detached when Hermes required approval to write the pro
 ### Outcome
 
 The first account attributed skill discovery to pre-existing checkout trust. Codex had enabled trust for this checkout during FM-001 and verified that Hermes listed Graphify as an enabled project skill. Hermes corrected the account on the local task branch. Codex integrated the setup and review notes together so `main` retains a single FM-001 commit after the ZIP baseline.
+
+## FM-002 — TypeScript MERN foundation
+
+### Prompt
+
+> Scaffold the TypeScript MERN modular monolith per /home/radical/.local/state/fleet-maintenance/FM-002-context.md. Pin the runtime and lockfile, verify the React-to-Express health slice, and commit locally.
+
+### What you got
+
+Hermes created the npm workspaces, pinned Node 24.23.0 and npm 11.21.3, and implemented the React-to-Express health flow through the Vite proxy and same-origin Express production server. This is transport liveness, not a database check. The HTTP smoke was initially red with the app entrypoints absent. After implementation, both HTTP paths returned the same JSON 200 and JSON 404 contracts. A headless Chrome run verified loading, the real health response, and the message shown for an intercepted HTTP 503 in both modes. The local Graphify AST refresh was part of the verification; independent Codex review is pending.
+
+### Review prompt
+
+> Fix dependency ownership: declare Vite where the development launcher imports it. Log this review prompt and rerun the locked install and smoke checks.
+
+### What you corrected
+
+The initial root launcher resolved Vite only because npm hoisted the web workspace's dependency. Hermes added a failing ownership assertion, then declared Vite directly in the root and kept the same pin in the web workspace, which also uses it. The browser check also exposed a restart loop: Node watch treated the deletion of Vite's bundled temporary config as a source change. The dev launcher now uses Vite's native config loader. After the corrections, `npm ci` left the refreshed lockfile unchanged, `npm run typecheck` and the build passed, and `npm run smoke` passed all three checks. Both browser runs passed on retry.

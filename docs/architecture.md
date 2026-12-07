@@ -1,10 +1,27 @@
 # Architecture
 
-## Confirmed and proposed
+## Implemented foundation
 
-MERN (MongoDB, Express, React, Node.js) is confirmed. No application or runtime is in place. The [project context](project-context.md) tracks requirements and open product rules.
+MERN (MongoDB, Express, React, Node.js) is confirmed. FM-002 implements the HTTP foundation; MongoDB is not connected. The [project context](project-context.md) tracks requirements and open product rules.
 
-The proposed baseline is a TypeScript modular monolith: a React/Vite browser client, an Express 5 API on Node 24 LTS, and MongoDB with the official Node driver. npm workspaces and a pinned runtime plus lockfile are candidates. Keep domain rules in identity, fleet, servicing, and reporting modules. A single deployment origin could serve the React build and `/api/v1`, with a Vite proxy in development. Express owns validation and authorization; the client never connects directly to MongoDB.
+npm workspaces separate `apps/web` (React/Vite) and `apps/api` (Express 5); both use TypeScript and share the root lockfile. The development browser sends a relative `GET /api/v1/health` to Vite, which proxies `/api` to Express. In the built path Express serves both the React build and API on one origin. Express returns HTTP 200 with `{"status":"ok"}` and marks the result non-cacheable; unknown routes under `/api` return a JSON 404. The screen shows loading, the live API status, or a readable error. This is HTTP liveness only.
+
+## Local commands
+
+From the repository root, use `nvm install` if the pinned runtime is absent, then `nvm use`. Use Node 24.23.0 and npm 11.21.3 (`node --version`, `npm --version`; if needed, select npm 11.21.3 with `npm install --global npm@11.21.3` while the pinned Node is active).
+
+| Command | Result |
+| --- | --- |
+| `npm ci` | Install both workspaces from the root lockfile. |
+| `npm run dev` | Start Vite on `http://127.0.0.1:5173` and Express on loopback port `3000`; override with `WEB_PORT` and `PORT`. |
+| `npm run typecheck` | Check both TypeScript workspaces. |
+| `npm run build` | Compile Express and bundle the React app. |
+| `npm start` | Serve the completed build on `http://127.0.0.1:3000`; override `HOST` and `PORT`. |
+| `npm run smoke` | Build, start both paths on local test ports, and check the HTML/module entry, identical health contract, and JSON 404 handling. No database or browser dependency. |
+
+## Proposed next pieces
+
+Add identity, fleet, servicing, and reporting modules only as their behavior lands. Express will own validation and authorization; the client will never connect directly to MongoDB. The official Node driver is a candidate.
 
 Proposed runtime: MongoDB persists sessions and fleet data, so an API process can restart without losing them. Use a replica-set-capable setup to verify transactions. Opaque cookie sessions with server-side expiry/revocation and CSRF protection are candidates. Apply the same authorization scope to details, lists, totals, timelines, and other role-visible projections. Check mileage on accepted writes and make date reconciliation bounded, idempotent, and callable on startup or on demand. Preserve effective due time across downtime; a separately deployed worker is an option only if a sleeping host cannot meet the agreed timing requirement.
 
@@ -19,4 +36,4 @@ Atlas Free plus a single Render Free web service is a candidate topology, not a 
 
 ## Scope boundaries
 
-FM-001 deliberately stops before app scaffolding, framework installation, services, CI, or deployment. The proposed first app slice avoids separate services and speculative caching so the core lifecycle and access rules can be proven first. Stretch features and any later cuts to required goals must be recorded separately from deferred work.
+FM-002 stops at the transport slice. MongoDB, migrations, authentication, fleet behavior, CI, and deployment remain out of scope. The modular monolith avoids separate services and speculative caching so the core lifecycle and access rules can be proven first. Record stretch features and any cuts separately from deferred work.

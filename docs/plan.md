@@ -6,7 +6,8 @@ The assignment's roughly 12 hours is a sizing guide, not an elapsed measurement.
 | --- | --- | --- |
 | FM-000: baseline | Preserve the brief before adding anything; compare ZIP and Git bytes. | Eight-file import verified at `c8d1fdd`. |
 | FM-001: repo context and Graphify | Establish ownership, design context and local review tools before app work. | Codex verified the setup scope, documentation links, Hermes skill discovery and Graphify exclusions. The [prompt log](ai-prompts.md) records the implementation and review. |
-| Foundation and sign-in | Resolve runtime choices and access rules first; verify repeatable local startup, migrations, both roles and server-side authorization. | Planned |
+| FM-002: workspace and HTTP health | Pin Node/npm and the root lockfile before persistence work. Check both workspaces, the Vite proxy and same-origin production. | Hermes verified both paths. Codex independently ran a locked install, typecheck, build and all three smoke checks from a clean snapshot. Chrome rendered live API status through `npm run dev` and `npm start`, and displayed the error state with a simulated HTTP 503. |
+| Persistence and sign-in | Resolve access rules, then verify migrations, both roles and server-side authorization. | Planned |
 | Vehicles and odometer | Needs auth and persistence; verify archive/restore and monotonic updates under concurrent writes. | Planned |
 | Service lifecycle, assignments and timeline | Needs vehicle baselines and agreed transitions; verify atomic completion and timeline. | Planned |
 | Search, filters and CSV | Needs stable service shape and viewer scope; verify paging, totals, CSV partial success and export access. | Planned |
@@ -16,3 +17,5 @@ The assignment's roughly 12 hours is a sizing guide, not an elapsed measurement.
 ## Actual cuts and deferred work
 
 No time-driven cuts recorded. FM-001 explicitly deferred app scaffolding, framework installation, runtime services, CI, remote changes, and deployment. Stretch goals come after the required goals. Record later cuts, impact and the reason rather than counting deferred work as done.
+
+FM-002 was estimated at 10–15 minutes for implementation and review. Local tool timestamps cover about six minutes from the first runtime probe to the passing browser and smoke checks; that excludes final documentation and independent review.
