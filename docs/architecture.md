@@ -6,6 +6,16 @@ MERN (MongoDB, Express, React, Node.js) is confirmed. FM-002 implements the HTTP
 
 npm workspaces separate `apps/web` (React/Vite) and `apps/api` (Express 5); both use TypeScript and share the root lockfile. The development browser sends a relative `GET /api/v1/health` to Vite, which proxies `/api` to Express. In the built path Express serves both the React build and API on one origin. Express returns HTTP 200 with `{"status":"ok"}` and marks the result non-cacheable; unknown routes under `/api` return a JSON 404. The screen shows loading, the live API status, or a readable error. This is HTTP liveness only.
 
+## HTTP API v1 contract
+
+The [OpenAPI 3.1.1 description](openapi-v1.json) documents the implemented public `GET /api/v1/health`. Its server base is `/`, with the full versioned path on the operation. Express also supports `HEAD` on the same route: the same status and headers, without a body.
+
+The operation accepts no query parameters. An empty query (including a bare `?`) preserves the HTTP 200 JSON payload and `Cache-Control: no-store`. If a query parameter is present, route-local Zod validation returns HTTP 400 `application/problem+json` with `type: about:blank`, `title: Bad Request`, `status: 400`, `code: INVALID_QUERY`, and a fixed detail. No input or stack trace is reflected. Unknown API paths and unsupported methods still return the existing generic JSON 404; route matching remains case-sensitive.
+
+For future protected operations, use 401 for a missing or invalid session and 403 when an authenticated caller lacks permission. Use the reusable `Problem` schema in the OpenAPI document for those errors. The session mechanism and any authentication challenge details belong to the authentication phase; health remains public, and no protected operations are listed yet.
+
+References: [OpenAPI 3.1.1](https://spec.openapis.org/oas/v3.1.1.html), [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html), and [Zod](https://zod.dev/api).
+
 ## Local commands
 
 From the repository root, use `nvm install` if the pinned runtime is absent, then `nvm use`. Use Node 24.23.0 and npm 11.21.3 (`node --version`, `npm --version`; if needed, select npm 11.21.3 with `npm install --global npm@11.21.3` while the pinned Node is active).
@@ -17,7 +27,7 @@ From the repository root, use `nvm install` if the pinned runtime is absent, the
 | `npm run typecheck` | Check both TypeScript workspaces. |
 | `npm run build` | Compile Express and bundle the React app. |
 | `npm start` | Serve the completed build on `http://127.0.0.1:3000`; override `HOST` and `PORT`. |
-| `npm run smoke` | Build, start both paths on local test ports, and check the HTML/module entry, identical health contract, and JSON 404 handling. No database or browser dependency. |
+| `npm run smoke` | Build and verify the HTML/module entry, OpenAPI health examples and media types, HTTP 200/400/404, and HEAD through the Vite proxy and Express production origin. No database or browser dependency. |
 
 ## Local MongoDB replica set
 

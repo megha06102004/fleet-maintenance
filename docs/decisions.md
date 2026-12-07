@@ -31,3 +31,9 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** Node 24 LTS (`24.23.0`), npm `11.21.3`, exact engine checks, and one npm workspace lockfile installed with `npm ci`.
 - **Rejected:** Floating Node/npm versions and per-app lockfiles.
 - **Why:** The pinned runtime supports Vite 8 and Express 5; one root resolution makes scripted verification reproducible. Runtime upgrades require updating the pin and rerunning both workspace checks. See the [Node release schedule](https://nodejs.org/en/about/previous-releases), [Vite requirements](https://vite.dev/guide/), and [Express 5 migration guide](https://expressjs.com/en/guide/migrating-5/).
+
+## Decision 6 — Small, checked-in HTTP contract with route-local validation
+
+- **Chose:** OpenAPI 3.1.1 JSON for implemented routes, Zod at the health route boundary, and RFC 9457 for validation errors and future protected-route errors.
+- **Rejected:** A generator, global query parsing changes, or documenting hypothetical protected routes before their implementation.
+- **Why:** The live smoke checks detect drift in the health operation without blocking new paths or methods. A fixed problem detail avoids echoing client input, and future clients can distinguish missing authentication (401) from insufficient permission (403).

@@ -91,3 +91,21 @@ Hermes returned a MongoDB 8.0.34 Compose fixture, the official Node driver, and 
 ### What I corrected and how
 
 I saw the first integration run pass the transaction cases and fail the migration cases before the runner existed. I also saw the driver warn that the test client’s `timeoutMS` setting had no effect. Hermes implemented the runner, replaced that setting with server-selection and socket limits, and reran the suite. I separately seeded two duplicate email rows and reproduced a failed unique-index build. I checked that both rows were preserved and the validator was already active. After I removed the duplicate in the disposable test database, two migration reruns succeeded and a new duplicate insert was rejected. That verified recovery after a partial migration.
+
+## FM-004 — Versioned HTTP API contract
+
+### Prompt
+
+> Define the OpenAPI v1 contract and Zod request validation per /home/radical/.local/state/fleet-maintenance/FM-004-context.md. Verify the health response and RFC 9457 validation error, then commit locally.
+
+### What I got
+
+Hermes returned an OpenAPI 3.1.1 document and a Zod validator for the public health route. I validated the document against the OpenAPI Initiative schema and reran the locked install, typecheck, build, and four smoke checks from a clean committed snapshot. I confirmed the same `no-store` JSON success and RFC 9457 `INVALID_QUERY` response through the Vite proxy and production Express. The checks also covered a bare `?`, bodyless HEAD responses, and the existing JSON 404 behavior.
+
+### Review prompt
+
+> Scope the contract smoke assertions to health so future OpenAPI paths and methods can be added. Record this review prompt and rerun smoke.
+
+### What I corrected and how
+
+I saw the first smoke run receive HTTP 200 for a query the new contract rejected. Hermes wired Zod validation into the route and returned a fixed HTTP 400 problem response for that case. I also noticed that the first smoke guard enumerated every OpenAPI path and method, which would make future API additions fail the health check. I asked Hermes to scope the assertions to the health GET operation. I added a separate path and a HEAD operation to a disposable copy of the spec, validated it again, and confirmed all four smoke checks still passed.
