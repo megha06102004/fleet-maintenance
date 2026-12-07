@@ -37,3 +37,9 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** OpenAPI 3.1.1 JSON for implemented routes, Zod at the health route boundary, and RFC 9457 for validation errors and future protected-route errors.
 - **Rejected:** A generator, global query parsing changes, or documenting hypothetical protected routes before their implementation.
 - **Why:** The live smoke checks detect drift in the health operation without blocking new paths or methods. A fixed problem detail avoids echoing client input, and future clients can distinguish missing authentication (401) from insufficient permission (403).
+
+## Decision 7 — Opaque sessions with server-side revocation
+
+- **Chose:** Independent opaque cookies backed by a MongoDB digest record, an absolute lifetime, and current user lookup on every session read. Use a custom request header plus exact configured-origin checks for login and logout.
+- **Rejected:** Self-contained bearer tokens, TTL as the expiry check, and trusting an origin derived from forwarded request headers.
+- **Why:** The server can revoke a single session immediately and apply role changes without waiting for a token to expire. The fixed origin and disabled CORS keep the browser transport same-origin in development and production.

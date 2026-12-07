@@ -47,10 +47,127 @@
           }
         }
       }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "operationId": "login",
+        "summary": "Sign in and issue an independent session cookie",
+        "description": "Email is trimmed and lowercased; password is not modified. Requires UTF-8 JSON (4 KiB maximum, no compression). If Origin is supplied, it must exactly match the configured app origin.",
+        "security": [],
+        "parameters": [{ "$ref": "#/components/parameters/FleetRequest" }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["email", "password"],
+                "properties": {
+                  "email": { "type": "string", "maxLength": 320, "description": "A valid email address of at most 254 characters after normalization." },
+                  "password": { "type": "string", "minLength": 1, "maxLength": 256, "writeOnly": true }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signed in. The cookie has an absolute eight-hour lifetime.",
+            "headers": {
+              "Cache-Control": { "$ref": "#/components/headers/NoStore" },
+              "Set-Cookie": { "$ref": "#/components/headers/SessionCookie" }
+            },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Identity" } } }
+          },
+          "400": { "$ref": "#/components/responses/AuthProblem", "description": "INVALID_INPUT: malformed JSON or invalid credential fields." },
+          "401": { "$ref": "#/components/responses/AuthProblem", "description": "INVALID_CREDENTIALS: incorrect credentials, including unknown users or unsupported hashes." },
+          "403": { "$ref": "#/components/responses/AuthProblem", "description": "CSRF_REJECTED: missing or invalid request header, or rejected Origin." },
+          "413": { "$ref": "#/components/responses/AuthProblem", "description": "BODY_TOO_LARGE: exceeds 4 KiB." },
+          "415": { "$ref": "#/components/responses/AuthProblem", "description": "UNSUPPORTED_MEDIA_TYPE: incorrect media type, character encoding, or compressed body." },
+          "500": { "$ref": "#/components/responses/AuthProblem", "description": "INTERNAL_ERROR: unexpected error, including a database failure." },
+          "503": { "$ref": "#/components/responses/AuthProblem", "description": "AUTH_UNAVAILABLE: auth is not configured or password verification is at capacity." }
+        }
+      }
+    },
+    "/api/v1/auth/session": {
+      "get": {
+        "operationId": "getSession",
+        "summary": "Read the current identity without renewing the session",
+        "security": [{ "sessionCookie": [] }],
+        "responses": {
+          "200": { "$ref": "#/components/responses/CurrentIdentity" },
+          "401": { "$ref": "#/components/responses/AuthProblem", "description": "INVALID_SESSION: missing, invalid, expired, revoked, or missing user." },
+          "500": { "$ref": "#/components/responses/AuthProblem", "description": "INTERNAL_ERROR: unexpected error." },
+          "503": { "$ref": "#/components/responses/AuthProblem", "description": "AUTH_UNAVAILABLE: auth is not configured." }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "operationId": "logout",
+        "summary": "Revoke just the presented session and clear its cookie",
+        "description": "If Origin is supplied, it must exactly match the configured app origin.",
+        "security": [{ "sessionCookie": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/FleetRequest" }],
+        "responses": {
+          "204": {
+            "description": "Session revoked. The Set-Cookie header clears it with Max-Age=0.",
+            "headers": {
+              "Cache-Control": { "$ref": "#/components/headers/NoStore" },
+              "Set-Cookie": { "$ref": "#/components/headers/SessionCookie" }
+            }
+          },
+          "401": { "$ref": "#/components/responses/AuthProblem", "description": "INVALID_SESSION: no active session was presented." },
+          "403": { "$ref": "#/components/responses/AuthProblem", "description": "CSRF_REJECTED: missing or invalid request header, or rejected Origin." },
+          "500": { "$ref": "#/components/responses/AuthProblem", "description": "INTERNAL_ERROR: unexpected error." },
+          "503": { "$ref": "#/components/responses/AuthProblem", "description": "AUTH_UNAVAILABLE: auth is not configured." }
+        }
+      }
     }
   },
   "components": {
+    "securitySchemes": {
+      "sessionCookie": { "type": "apiKey", "in": "cookie", "name": "fleet_session" }
+    },
+    "parameters": {
+      "FleetRequest": {
+        "in": "header",
+        "name": "X-Fleet-Request",
+        "required": true,
+        "schema": { "type": "string", "const": "1" }
+      }
+    },
+    "headers": {
+      "NoStore": { "schema": { "type": "string", "const": "no-store" } },
+      "SessionCookie": {
+        "description": "Host-only fleet_session; HttpOnly, SameSite=Lax, Path=/; Secure unless configured for loopback HTTP.",
+        "schema": { "type": "string" }
+      }
+    },
+    "responses": {
+      "CurrentIdentity": {
+        "description": "Current user's identity and role.",
+        "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Identity" } } }
+      },
+      "AuthProblem": {
+        "description": "An authentication problem.",
+        "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+        "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
+      }
+    },
     "schemas": {
+      "Identity": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "email", "role"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-f0-9]{24}$" },
+          "email": { "type": "string", "format": "email" },
+          "role": { "type": "string", "enum": ["manager", "technician"] }
+        }
+      },
       "Problem": {
         "description": "RFC 9457 problem details with a stable application code. Detail is safe for clients to display.",
         "type": "object",

@@ -1,7 +1,8 @@
 import { access } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app.ts';
-import { listen, readPort } from './http.ts';
+import { createAuthRuntime } from './auth/runtime.ts';
+import { closeHttp, listen, readPort, registerShutdown } from './http.ts';
 
 const webRoot = new URL('../../web/dist/', import.meta.url);
 try {
@@ -11,5 +12,18 @@ try {
 }
 
 const host = process.env.HOST ?? '127.0.0.1';
-const { port } = await listen(createApp(fileURLToPath(webRoot)), host, readPort('PORT', 3000));
-console.log(`Listening at http://${host.includes(':') ? `[${host}]` : host}:${port}`);
+const auth = createAuthRuntime();
+try {
+  const { server, port } = await listen(createApp(fileURLToPath(webRoot), auth?.deps), host, readPort('PORT', 3000));
+  registerShutdown(async () => {
+    try {
+      await closeHttp(server);
+    } finally {
+      await auth?.close();
+    }
+  });
+  console.log(`Listening at http://${host.includes(':') ? `[${host}]` : host}:${port}`);
+} catch (error) {
+  await auth?.close();
+  throw error;
+}

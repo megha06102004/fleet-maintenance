@@ -1,9 +1,11 @@
 import express from 'express';
 import { z } from 'zod';
+import { createAuthRouter } from './auth/router.ts';
+import type { AuthDependencies } from './auth/runtime.ts';
 
 const emptyHealthQuery = z.literal(0);
 
-export function createApp(webRoot?: string) {
+export function createApp(webRoot?: string, auth?: AuthDependencies) {
   const app = express();
   app.disable('x-powered-by');
   app.enable('case sensitive routing');
@@ -25,6 +27,7 @@ export function createApp(webRoot?: string) {
     }
     response.set('Cache-Control', 'no-store').json({ status: 'ok' });
   });
+  api.use('/v1/auth', createAuthRouter(auth));
   api.use((_request, response) => {
     response.status(404).json({ error: 'API route not found' });
   });

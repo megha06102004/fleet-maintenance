@@ -127,3 +127,23 @@ Hermes added a read-only GitHub Actions workflow, pinned both actions by commit,
 ### What I corrected and how
 
 The original lint command passed with two deliberately invalid files in a disposable checkout. The TypeScript glob missed a new API test, and the JavaScript rules skipped a new web module. I asked Hermes to apply its rules by workspace. I repeated the probes on the revised Git tree and confirmed that ESLint rejected the TypeScript file for an unused variable and the JavaScript module for an undefined function. The clean tree passed lint.
+
+## FM-006 — Argon2id sign-in and revocable cookie sessions
+
+### Prompt
+
+> Implement Argon2id sign-in and revocable MongoDB cookie sessions per /home/radical/.local/state/fleet-maintenance/FM-006-context.md. Verify both roles, CSRF rejection, server-side expiry, and logout against the replica set, then commit locally.
+
+### What I got
+
+Hermes added email/password sign-in, current-session lookup, logout, and a repeatable MongoDB session migration. I validated the OpenAPI document and reran the locked install, lint, typecheck, build, four HTTP smoke checks, and all eight MongoDB suite results from a clean Git snapshot. I also tested with auth configured through both the Vite proxy and built Express. I confirmed that MongoDB stores a digest of the cookie token, a role change takes effect on the next session read, and a deleted user loses access. I disabled the TTL monitor on a disposable MongoDB fixture and verified that an expired session was rejected while its record still existed. I confirmed that replaying the logged-out cookie failed and another session remained valid.
+
+npm warned about the Argon2 dependency's unlisted install script. The native module loaded and verified passwords on the local Node 24.23.0 run. A hosted CI run remains pending. I checked that the refreshed local Graphify index included the auth routes and excluded generated files.
+
+### Review prompt
+
+> Enforce same-origin auth through Vite too: disable its default loopback CORS and assert a cross-origin preflight receives no Access-Control-Allow-Origin. Record this prompt and rerun the auth integration suite.
+
+### What I corrected and how
+
+I sent a preflight from a different loopback origin and saw Vite's default CORS middleware return an allow-origin header. I asked Hermes to disable Vite CORS and add the preflight check to the auth integration suite. I reran the probe through the proxy and confirmed the header was absent. I also saw the restart test fail on the dev process's SIGTERM exit code. Hermes moved API and MongoDB cleanup into Vite's awaited close hook and updated the test to expect Vite's exit code.

@@ -1,10 +1,12 @@
 # Schema
 
-## Implemented: `users`
+## Implemented: `users` and `sessions`
 
-The ordered migration CLI currently applies `001-users` only. It creates `users` with a strict validator, or handles `NamespaceExists` by applying the same validator via [`collMod`](https://www.mongodb.com/docs/manual/reference/command/collmod/). `emailNormalized` and `passwordHash` are required BSON strings; `role` is required and accepts only `manager` or `technician`. The unique ascending index `users_emailNormalized_unique` enforces exact stored-value uniqueness. Email normalization and password hashing are not implemented yet.
+The ordered migration CLI first applies `001-users`. It creates `users` with a strict validator, or handles `NamespaceExists` by applying the same validator via [`collMod`](https://www.mongodb.com/docs/manual/reference/command/collmod/). `emailNormalized` and `passwordHash` are required BSON strings; `role` is required and accepts only `manager` or `technician`. The unique ascending index `users_emailNormalized_unique` enforces exact stored-value uniqueness. Sign-in normalizes the submitted email and verifies the stored Argon2id PHC hash. The validator does not provision users or verify hash parameters.
 
 Reruns reconcile the same validator and named index without a ledger. This is not a data-cleanup migration: the validator does not retroactively repair old documents, and conflicting index specifications or existing duplicate values stop the migration. Resolve those conflicts explicitly and rerun; no data is deleted automatically. The integration test verified clean creation, migration of an existing unvalidated collection, recovery after a duplicate blocked index creation, safe repeat runs, and rejection of invalid writes and duplicates.
+
+`002-sessions` adds a strict validator for `_id:ObjectId`, `userId:ObjectId`, `tokenHash:string` (64 lowercase hex digits), and `expiresAt:date`. No raw token or other fields are stored. `sessions_tokenHash_unique` supports digest lookup and revocation, `sessions_userId` supports user-based lookup, and `sessions_expiresAt_ttl` uses `expireAfterSeconds: 0` for eventual cleanup. One user can have many independent sessions. The application checks `expiresAt > now` every time and resolves the current user from `users`; TTL is not authorization. Sign-in and logout use majority-acknowledged writes and read from the primary. The migration can be rerun without replacing records.
 
 ## Proposed collections
 
@@ -12,7 +14,6 @@ Candidate BSON types follow. Each collection has an `_id:ObjectId`; references u
 
 | Collection | Proposed fields beyond `_id` | Ownership and candidate constraints / indexes |
 | --- | --- | --- |
-| `sessions` | `userId:ObjectId`, `tokenHash:string`, `expiresAt:date` | User 1:N sessions; unique token hash, lookup by `userId` for revocation, TTL index on `expiresAt` for cleanup. The application checks expiry on every use. |
 | `vehicles` | `registrationNormalized:string`, `make:string`, `model:string`, `odometer:long`, `intervalDays:int`, `intervalDistance:long`, `baselineAt:date`, `baselineOdometer:long`, `archivedAt:date/null` | Unique normalized registration unless reuse is approved; positive intervals; archive is not deletion. |
 | `odometerReadings` | `vehicleId:ObjectId`, `value:long`, `effectiveAt:date`, `recordedAt:date`, `actorId:ObjectId`, `source:string` | Vehicle 1:N readings; index vehicle plus timestamp and ID for history. Coordinate insert with the current snapshot update. |
 | `serviceRecords` | `vehicleId:ObjectId`, `description:string`, `kind:string`, `status:string`, `version:int`, `dueAt:date/null`, `scheduledAt:date/null`, `completedAt:date/null`, `completedOdometer:long/null`, `updatedAt:date` | Vehicle 1:N records; validate status/field shape and index history by vehicle. Consider a partial unique index for one active preventive record per vehicle, pending the repair/manual-work decision. |

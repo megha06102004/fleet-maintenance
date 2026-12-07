@@ -1,9 +1,20 @@
 import { MongoClient, MongoServerError } from 'mongodb';
 import type { CreateCollectionOptions, Db } from 'mongodb';
+import { isDatabaseName } from './target.ts';
 
 const migrations = [
   { id: '001-users', apply: ensureUsers },
+  { id: '002-sessions', apply: ensureSessions },
 ];
+
+async function ensureCollection(db: Db, name: string, validation: CreateCollectionOptions) {
+  try {
+    await db.createCollection(name, validation);
+  } catch (error) {
+    if (!(error instanceof MongoServerError) || error.code !== 48) throw error; // NamespaceExists
+    await db.command({ collMod: name, ...validation });
+  }
+}
 
 async function ensureUsers(db: Db) {
   const validation = {
@@ -22,12 +33,7 @@ async function ensureUsers(db: Db) {
     validationAction: 'error',
   } satisfies CreateCollectionOptions;
 
-  try {
-    await db.createCollection('users', validation);
-  } catch (error) {
-    if (!(error instanceof MongoServerError) || error.code !== 48) throw error; // NamespaceExists
-    await db.command({ collMod: 'users', ...validation });
-  }
+  await ensureCollection(db, 'users', validation);
 
   await db.collection('users').createIndex({ emailNormalized: 1 }, {
     name: 'users_emailNormalized_unique',
@@ -35,10 +41,35 @@ async function ensureUsers(db: Db) {
   });
 }
 
+async function ensureSessions(db: Db) {
+  await ensureCollection(db, 'sessions', {
+    validator: {
+      $jsonSchema: {
+        bsonType: 'object',
+        required: ['tokenHash', 'userId', 'expiresAt'],
+        additionalProperties: false,
+        properties: {
+          _id: { bsonType: 'objectId' },
+          tokenHash: { bsonType: 'string', pattern: '^[a-f0-9]{64}$' },
+          userId: { bsonType: 'objectId' },
+          expiresAt: { bsonType: 'date' },
+        },
+      },
+    },
+    validationLevel: 'strict',
+    validationAction: 'error',
+  });
+  await db.collection('sessions').createIndexes([
+    { key: { tokenHash: 1 }, name: 'sessions_tokenHash_unique', unique: true },
+    { key: { expiresAt: 1 }, name: 'sessions_expiresAt_ttl', expireAfterSeconds: 0 },
+    { key: { userId: 1 }, name: 'sessions_userId' },
+  ]);
+}
+
 async function main() {
   const uri = process.env.MONGODB_URI;
   const name = process.env.MONGODB_DATABASE;
-  if (!uri?.trim() || !name || !/^[a-zA-Z0-9_-]{1,63}$/.test(name) || /^(admin|local|config)$/i.test(name)) {
+  if (!uri?.trim() || !isDatabaseName(name)) {
     console.error('Set MONGODB_URI and an explicit non-system MONGODB_DATABASE (1–63 letters, digits, underscores or hyphens).');
     process.exitCode = 1;
     return;

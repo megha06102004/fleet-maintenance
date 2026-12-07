@@ -57,7 +57,10 @@ for (const [mode, args] of [
   test(mode, { timeout: 20_000 }, async () => {
     const child = spawn(process.execPath, args, {
       cwd: new URL('../', import.meta.url),
-      env: { ...process.env, HOST: '127.0.0.1', PORT: '0', WEB_PORT: '0' },
+      env: {
+        ...process.env, HOST: '127.0.0.1', PORT: '0', WEB_PORT: '0',
+        APP_ORIGIN: undefined, MONGODB_URI: undefined, MONGODB_DATABASE: undefined,
+      },
       stdio: ['ignore', 'pipe', 'inherit'],
     });
     const closed = once(child, 'close');
@@ -117,6 +120,14 @@ for (const [mode, args] of [
         assert.equal(missing.status, 404);
         assert.match(missing.headers.get('content-type'), /^application\/json\b/);
         assert.deepEqual(await missing.json(), { error: 'API route not found' });
+      }
+
+      for (const [route, method] of [['login', 'POST'], ['session', 'GET'], ['logout', 'POST']]) {
+        const disabled = await get(`/api/v1/auth/${route}`, { method });
+        assert.equal(disabled.status, 503);
+        assert.equal(mediaType(disabled), problemMedia);
+        assert.equal(disabled.headers.get('cache-control'), 'no-store');
+        assert.equal((await disabled.json()).code, 'AUTH_UNAVAILABLE');
       }
 
       const page = await get('/');

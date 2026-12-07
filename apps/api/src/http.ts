@@ -1,6 +1,6 @@
 import { once } from 'node:events';
 import { createServer } from 'node:http';
-import type { RequestListener } from 'node:http';
+import type { RequestListener, Server } from 'node:http';
 
 export function readPort(name: string, fallback: number): number {
   const value = process.env[name] ?? String(fallback);
@@ -19,4 +19,22 @@ export async function listen(app: RequestListener, host: string, port: number) {
   const address = server.address();
   if (!address || typeof address === 'string') throw new Error('Expected a TCP listener');
   return { server, port: address.port };
+}
+
+export function closeHttp(server: Server) {
+  return new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+}
+
+export function registerShutdown(close: () => Promise<void>) {
+  let stopping = false;
+  const stop = () => {
+    if (stopping) return;
+    stopping = true;
+    void close().catch(() => {
+      console.error('Graceful shutdown failed.');
+      process.exitCode = 1;
+    });
+  };
+  process.once('SIGINT', stop);
+  process.once('SIGTERM', stop);
 }
