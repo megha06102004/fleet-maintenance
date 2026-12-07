@@ -1,0 +1,32 @@
+services:
+  mongo:
+    image: mongo:8.0.34
+    command: [mongod, --replSet, rs0, --bind_ip_all]
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test:
+        - CMD
+        - mongosh
+        - mongodb://127.0.0.1:27017/admin?directConnection=true&serverSelectionTimeoutMS=2000
+        - --quiet
+        - --eval
+        - |
+          const hello = db.adminCommand({ hello: 1 });
+          if (hello.setName === 'rs0' && hello.isWritablePrimary) quit(0);
+          if (hello.isreplicaset && !hello.setName) {
+            try {
+              rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] });
+            } catch (e) {
+              if (e.code !== 23) throw e; // AlreadyInitialized
+            }
+          }
+          quit(1); // Wait for an election; initialization alone is not readiness.
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  mongo-data:

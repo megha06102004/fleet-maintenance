@@ -79,3 +79,17 @@ Hermes created the npm workspaces, pinned Node 24.23.0 and npm 11.21.3, and impl
 ### What you corrected
 
 The initial root launcher resolved Vite only because npm hoisted the web workspace's dependency. Hermes added a failing ownership assertion, then declared Vite directly in the root and kept the same pin in the web workspace, which also uses it. The browser check also exposed a restart loop: Node watch treated the deletion of Vite's bundled temporary config as a source change. The dev launcher now uses Vite's native config loader. After the corrections, `npm ci` left the refreshed lockfile unchanged, `npm run typecheck` and the build passed, and `npm run smoke` passed all three checks. Both browser runs passed on retry.
+
+## FM-003 — MongoDB replica-set parity
+
+### Prompt
+
+> Add MongoDB replica-set parity and idempotent validator/index migrations per /home/radical/.local/state/fleet-maintenance/FM-003-context.md. Prove transaction commit and rollback, then commit locally.
+
+### What you got
+
+Hermes added the MongoDB 8.0.34 Compose fixture, pinned the official Node driver at 7.10.0, and added a separate `users` migration command. The integration suite passed against the native MongoDB 8.0.34 writable `rs0` primary at `127.0.0.1:37117`. It covered fresh creation, existing-collection migration, partial-application recovery, repeat runs, and rejection of bad roles, field types, and duplicate emails. It verified atomic commit and rollback across two collections and cleaned up its generated test database. Codex repeated the locked install, typecheck, HTTP smoke suite, MongoDB integration suite, and Compose configuration check from a clean committed snapshot. The lockfile hash stayed the same. Docker was inactive, so live transaction verification used the native replica set.
+
+### What you corrected
+
+The initial integration run proved transaction commit and rollback but failed the migration cases before the runner existed. That run also showed the pinned driver warning that `timeoutMS` had no effect; Hermes removed it and used server-selection and socket limits for the test client. All migration and transaction checks passed after implementation.

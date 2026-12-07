@@ -2,7 +2,7 @@
 
 ## Implemented foundation
 
-MERN (MongoDB, Express, React, Node.js) is confirmed. FM-002 implements the HTTP foundation; MongoDB is not connected. The [project context](project-context.md) tracks requirements and open product rules.
+MERN (MongoDB, Express, React, Node.js) is confirmed. FM-002 implements the HTTP foundation. FM-003 adds a MongoDB development fixture and a separately invoked migration; HTTP startup and liveness still do not connect to MongoDB. The [project context](project-context.md) tracks requirements and open product rules.
 
 npm workspaces separate `apps/web` (React/Vite) and `apps/api` (Express 5); both use TypeScript and share the root lockfile. The development browser sends a relative `GET /api/v1/health` to Vite, which proxies `/api` to Express. In the built path Express serves both the React build and API on one origin. Express returns HTTP 200 with `{"status":"ok"}` and marks the result non-cacheable; unknown routes under `/api` return a JSON 404. The screen shows loading, the live API status, or a readable error. This is HTTP liveness only.
 
@@ -19,9 +19,29 @@ From the repository root, use `nvm install` if the pinned runtime is absent, the
 | `npm start` | Serve the completed build on `http://127.0.0.1:3000`; override `HOST` and `PORT`. |
 | `npm run smoke` | Build, start both paths on local test ports, and check the HTML/module entry, identical health contract, and JSON 404 handling. No database or browser dependency. |
 
+## Local MongoDB replica set
+
+`compose.yaml` pins the official `mongo:8.0.34` image, matching the candidate demo's MongoDB major version. It persists data in the `mongo-data` named volume. Its health check initializes `rs0` only when uninitialized and succeeds only once the member is writable. The replica member advertises `mongo:27017` on the Compose network; host clients use `directConnection=true` because they cannot resolve that service name. This fixture has no authentication; use only for local development, not shared networks or deployment. The published port is loopback-only.
+
+From the repository root, with the pinned Node/npm and a running Docker daemon:
+
+```sh
+docker compose config --quiet
+docker compose up -d --wait --wait-timeout 90 mongo
+export MONGODB_URI='mongodb://127.0.0.1:27017/?replicaSet=rs0&directConnection=true'
+MONGODB_DATABASE=fleet_maintenance_dev npm run db:migrate -w @fleet/api
+MONGODB_TEST_URI="$MONGODB_URI" npm run test:mongo -w @fleet/api
+```
+
+`--wait` blocks until writable primary readiness or fails within the stated budget; inspect `docker compose logs mongo` if it fails. `docker compose down` stops the fixture and retains the volume. The migration requires an explicit URI and database name. The integration test accepts only a loopback `rs0` URI in the format above, verifies exact server version and primary status, then creates and drops an isolated random database. It does not use the development database as a test target.
+
+Verification used two environments: Compose CLI v5.5.1 validated the manifest and loopback mapping, but its Docker daemon was unavailable and container startup was not run. The integration suite ran against the native MongoDB 8.0.34 fixture on `127.0.0.1:37117`, using `mongodb://127.0.0.1:37117/?replicaSet=rs0&directConnection=true`. It verified the writable primary, users migration and constraints, and atomic commit and rollback across two collections. See the [schema](schema.md) for migration behavior.
+
+References: [Node driver connection targets](https://www.mongodb.com/docs/drivers/node/current/connect/connection-targets/) and [transactions](https://www.mongodb.com/docs/drivers/node/current/crud/transactions/).
+
 ## Proposed next pieces
 
-Add identity, fleet, servicing, and reporting modules only as their behavior lands. Express will own validation and authorization; the client will never connect directly to MongoDB. The official Node driver is a candidate.
+Add identity, fleet, servicing, and reporting modules only as their behavior lands. Express will own validation and authorization; the client will never connect directly to MongoDB. The migration and integration suite use the official MongoDB Node.js driver, pinned at 7.10.0 in the API workspace.
 
 Proposed runtime: MongoDB persists sessions and fleet data, so an API process can restart without losing them. Use a replica-set-capable setup to verify transactions. Opaque cookie sessions with server-side expiry/revocation and CSRF protection are candidates. Apply the same authorization scope to details, lists, totals, timelines, and other role-visible projections. Check mileage on accepted writes and make date reconciliation bounded, idempotent, and callable on startup or on demand. Preserve effective due time across downtime; a separately deployed worker is an option only if a sleeping host cannot meet the agreed timing requirement.
 
@@ -36,4 +56,4 @@ Atlas Free plus a single Render Free web service is a candidate topology, not a 
 
 ## Scope boundaries
 
-FM-002 stops at the transport slice. MongoDB, migrations, authentication, fleet behavior, CI, and deployment remain out of scope. The modular monolith avoids separate services and speculative caching so the core lifecycle and access rules can be proven first. Record stretch features and any cuts separately from deferred work.
+FM-003 stops at the local persistence fixture and `users` migration. Authentication, password hashing, other domain collections, runtime database wiring, CI, and deployment remain out of scope. The modular monolith avoids separate services and speculative caching so the core lifecycle and access rules can be proven first. Record stretch features and any cuts separately from deferred work.

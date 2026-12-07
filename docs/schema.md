@@ -1,12 +1,17 @@
 # Schema
 
-## Proposed collections (no migrations yet)
+## Implemented: `users`
+
+The ordered migration CLI currently applies `001-users` only. It creates `users` with a strict validator, or handles `NamespaceExists` by applying the same validator via [`collMod`](https://www.mongodb.com/docs/manual/reference/command/collmod/). `emailNormalized` and `passwordHash` are required BSON strings; `role` is required and accepts only `manager` or `technician`. The unique ascending index `users_emailNormalized_unique` enforces exact stored-value uniqueness. Email normalization and password hashing are not implemented yet.
+
+Reruns reconcile the same validator and named index without a ledger. This is not a data-cleanup migration: the validator does not retroactively repair old documents, and conflicting index specifications or existing duplicate values stop the migration. Resolve those conflicts explicitly and rerun; no data is deleted automatically. The integration test verified clean creation, migration of an existing unvalidated collection, recovery after a duplicate blocked index creation, safe repeat runs, and rejection of invalid writes and duplicates.
+
+## Proposed collections
 
 Candidate BSON types follow. Each collection has an `_id:ObjectId`; references use `ObjectId`, timestamps use BSON `date`, and integer odometer/distance values are proposed as `long` in the agreed base unit. Nullability, field names, and the complete index set must be verified at implementation.
 
 | Collection | Proposed fields beyond `_id` | Ownership and candidate constraints / indexes |
 | --- | --- | --- |
-| `users` | `emailNormalized:string`, `passwordHash:string`, `role:string` | Unique normalized email; validator restricts role to manager or technician. |
 | `sessions` | `userId:ObjectId`, `tokenHash:string`, `expiresAt:date` | User 1:N sessions; unique token hash, lookup by `userId` for revocation, TTL index on `expiresAt` for cleanup. The application checks expiry on every use. |
 | `vehicles` | `registrationNormalized:string`, `make:string`, `model:string`, `odometer:long`, `intervalDays:int`, `intervalDistance:long`, `baselineAt:date`, `baselineOdometer:long`, `archivedAt:date/null` | Unique normalized registration unless reuse is approved; positive intervals; archive is not deletion. |
 | `odometerReadings` | `vehicleId:ObjectId`, `value:long`, `effectiveAt:date`, `recordedAt:date`, `actorId:ObjectId`, `source:string` | Vehicle 1:N readings; index vehicle plus timestamp and ID for history. Coordinate insert with the current snapshot update. |
