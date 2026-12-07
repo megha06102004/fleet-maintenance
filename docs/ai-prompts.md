@@ -1,6 +1,6 @@
 # AI prompts
 
-The opening brief consolidates the original setup and research requests. The Hermes implementation prompts below it are recorded verbatim in dispatch order, with the outcome, verification, and any correction. The assignment requires at least one actual incorrect result and an account of how it was corrected.
+The opening brief consolidates the original setup and research requests. The Hermes implementation prompts below are recorded verbatim in dispatch order. I’m writing the outcomes and corrections as Codex, from what I observed while guiding Hermes, checking its work, and rerunning the relevant tests.
 
 ## Initial Codex brief — Research, technical design, and orchestration
 
@@ -22,13 +22,13 @@ The opening brief consolidates the original setup and research requests. The Her
 
 > Verify and import only the eight files from `/mnt/hdd/downloads/takehome-08-fleet-maintenance.zip` byte-for-byte at the Git root. Commit locally.
 
-### What you got
+### What I got
 
-Hermes created the single ZIP-only baseline commit `c8d1fdd`. The ZIP integrity check passed and all eight files matched byte-for-byte in the checkout and commit. Codex independently verified the archive digest and committed tree and pushed that commit to private `main`.
+Hermes returned a clean checkout and a single baseline commit, `c8d1fdd`. I checked the SHA-256 of the ZIP, listed the first commit’s tree, and compared all eight Git blobs byte for byte with the archive. I then pushed the verified commit to Megha’s private repository and confirmed that GitHub’s `main` pointed to the same commit.
 
-### What you corrected
+### What I corrected and how
 
-No incorrect result was recorded for this dispatch.
+The first result passed the file count, byte comparison, and commit count checks as delivered.
 
 ## FM-001 — Establish agent context and project-local Graphify
 
@@ -36,31 +36,29 @@ No incorrect result was recorded for this dispatch.
 
 > Implement versioned agent context and project-local Graphify per /home/radical/.local/state/fleet-maintenance/FM-001-context.md. Verify discovery and exclusions, update the assignment docs and prompt log, then commit locally.
 
-### What you got
+### What I got
 
-Hermes added versioned agent roles, a ten-goal acceptance map and proposed MERN design context, and integrated Graphify 0.9.54 for local AST refreshes. `graphify update .` built a graph from the documentation-only checkout. A scratch TypeScript fixture produced an AST graph and respected the exclusion rules. `git check-ignore` confirmed that Graphify output stays local and the vendored skill remains trackable. Graphify reported zero installed hooks and no registered merge driver. Codex independently checked the staged scope, documentation links, skill discovery and graph exclusions.
+Hermes returned the versioned agent instructions, a map of the ten goals, the proposed MERN design, and Graphify 0.9.54 wired into the checkout. I checked that the documentation links resolved and the diff stayed within the setup scope. I ran Graphify on a scratch TypeScript fixture and confirmed that it indexed the source and skipped the `.env`, vendored skill, and worktree inputs. I used `git check-ignore` to verify that generated graphs stay local.
 
-### What you corrected
+### What I corrected and how
 
-The installer-generated `AGENTS.md` said a knowledge graph already existed, before the first refresh. It also treated hook-produced output as routine. Hermes replaced those defaults with a conditional graph lookup, manual local AST refresh, and explicit source verification; the vendored skill now identifies the same local-only workflow before its upstream reference material.
+I found that the installer’s `AGENTS.md` assumed a graph already existed and described automatic refreshes. That was misleading on a fresh checkout. Hermes changed the instructions to use `graphify update .` for manual local refreshes and to check the source directly when the graph is absent or stale. I verified the exclusions and confirmed that the checkout had no Graphify Git hooks.
 
 ### Interactive follow-up prompt
 
 > Resume FM-001 from the partial branch using this interactive session. Log this follow-up and the one-shot approval interruption, then verify and commit locally.
 
-### Interruption and recovery
+### What I encountered and how I recovered
 
-In the one-shot run (`-q`), Hermes blocked a documentation lookup that piped the response into `python3 -c`. Its approval guard flagged inline script execution, and no interactive approver was available. The blocked command did not run. Hermes checked the installed Hermes documentation and CLI instead, and left approval settings unchanged.
-
-The one-shot client also detached when Hermes required approval to write the protected `AGENTS.md`. Codex reviewed the proposed file and approved that write once through the gateway. Hermes then completed the setup and reran the discovery and exclusion checks.
+I saw the one-shot run block a documentation lookup that piped output to `python3 -c`. Hermes recovered by consulting its installed documentation and CLI. The same run later detached at the approval gate for `AGENTS.md`. I reattached, read the proposed file, and approved that single write through the gateway. Hermes resumed the setup and reran the checks. The profile’s approval settings stayed in place.
 
 ### Verification follow-up prompt
 
 > Correct FM-001 verification provenance: Codex enabled checkout trust during setup and approved the AGENTS.md write. Log this correction and amend only the unpushed setup commit.
 
-### Outcome
+### What I corrected and how
 
-The first account attributed skill discovery to pre-existing checkout trust. Codex had enabled trust for this checkout during FM-001 and verified that Hermes listed Graphify as an enabled project skill. Hermes corrected the account on the local task branch. Codex integrated the setup and review notes together so `main` retains a single FM-001 commit after the ZIP baseline.
+The first write-up said checkout trust already existed. I had enabled it during FM-001 after reviewing the project skill. I checked `hermes skills list --enabled-only` and confirmed that Graphify appeared as an enabled project skill. Hermes corrected the write-up, and I integrated the setup and review notes as commit `3dc875a` so `main` kept one setup commit after the ZIP baseline.
 
 ## FM-002 — TypeScript MERN foundation
 
@@ -68,17 +66,17 @@ The first account attributed skill discovery to pre-existing checkout trust. Cod
 
 > Scaffold the TypeScript MERN modular monolith per /home/radical/.local/state/fleet-maintenance/FM-002-context.md. Pin the runtime and lockfile, verify the React-to-Express health slice, and commit locally.
 
-### What you got
+### What I got
 
-Hermes created the npm workspaces, pinned Node 24.23.0 and npm 11.21.3, and implemented the React-to-Express health flow through the Vite proxy and same-origin Express production server. This is transport liveness, not a database check. The HTTP smoke was initially red with the app entrypoints absent. After implementation, both HTTP paths returned the same JSON 200 and JSON 404 contracts. A headless Chrome run verified loading, the real health response, and the message shown for an intercepted HTTP 503 in both modes. The local Graphify AST refresh was part of the verification; independent Codex review is pending.
+Hermes built the React and Express workspaces with Node 24.23.0, npm 11.21.3, and one lockfile. I reviewed the relative `/api/v1/health` request and checked that both the Vite proxy and production Express server used the same response contract. After the fixes below, I ran `npm ci`, typecheck, and all three smoke checks from a fresh copy of the committed tree. In headless Chrome I verified that `npm run dev` and `npm start` both rendered the live API status. I also checked that the React page displayed an error when a fixture returned HTTP 503.
 
 ### Review prompt
 
 > Fix dependency ownership: declare Vite where the development launcher imports it. Log this review prompt and rerun the locked install and smoke checks.
 
-### What you corrected
+### What I corrected and how
 
-The initial root launcher resolved Vite only because npm hoisted the web workspace's dependency. Hermes added a failing ownership assertion, then declared Vite directly in the root and kept the same pin in the web workspace, which also uses it. The browser check also exposed a restart loop: Node watch treated the deletion of Vite's bundled temporary config as a source change. The dev launcher now uses Vite's native config loader. After the corrections, `npm ci` left the refreshed lockfile unchanged, `npm run typecheck` and the build passed, and `npm run smoke` passed all three checks. Both browser runs passed on retry.
+I spotted an undeclared dependency in the root launcher. It imported Vite while only the web workspace declared it, and npm hoisting hid the problem. I asked Hermes to declare Vite where the launcher imports it. Hermes reproduced the missing declaration with an assertion, added the root dependency, and refreshed the lockfile. I also reproduced a connection refusal through the normal `npm run dev` entry point. Hermes traced it to Node watch restarting when Vite removed its temporary bundled config and switched to Vite’s native config loader. I reran the normal entry points in Chrome and confirmed they worked. The clean install also preserved the updated lockfile.
 
 ## FM-003 — MongoDB replica-set parity
 
@@ -86,10 +84,10 @@ The initial root launcher resolved Vite only because npm hoisted the web workspa
 
 > Add MongoDB replica-set parity and idempotent validator/index migrations per /home/radical/.local/state/fleet-maintenance/FM-003-context.md. Prove transaction commit and rollback, then commit locally.
 
-### What you got
+### What I got
 
-Hermes added the MongoDB 8.0.34 Compose fixture, pinned the official Node driver at 7.10.0, and added a separate `users` migration command. The integration suite passed against the native MongoDB 8.0.34 writable `rs0` primary at `127.0.0.1:37117`. It covered fresh creation, existing-collection migration, partial-application recovery, repeat runs, and rejection of bad roles, field types, and duplicate emails. It verified atomic commit and rollback across two collections and cleaned up its generated test database. Codex repeated the locked install, typecheck, HTTP smoke suite, MongoDB integration suite, and Compose configuration check from a clean committed snapshot. The lockfile hash stayed the same. Docker was inactive, so live transaction verification used the native replica set.
+Hermes returned a MongoDB 8.0.34 Compose fixture, the official Node driver, and a separate `users` migration command. I checked the Compose model for a loopback-only port, pinned image, replica-set initializer, and named volume. With the Docker daemon inactive, I started a temporary native MongoDB 8.0.34 replica set on loopback and confirmed it had a writable primary. In a clean snapshot, I repeated `npm ci`, typecheck, the HTTP smoke suite, and the MongoDB integration suite. The database checks verified fresh creation, existing-collection migration, safe reruns, validator and index enforcement, and commit and rollback across two collections. I verified that the lockfile hash stayed the same.
 
-### What you corrected
+### What I corrected and how
 
-The initial integration run proved transaction commit and rollback but failed the migration cases before the runner existed. That run also showed the pinned driver warning that `timeoutMS` had no effect; Hermes removed it and used server-selection and socket limits for the test client. All migration and transaction checks passed after implementation.
+I saw the first integration run pass the transaction cases and fail the migration cases before the runner existed. I also saw the driver warn that the test client’s `timeoutMS` setting had no effect. Hermes implemented the runner, replaced that setting with server-selection and socket limits, and reran the suite. I separately seeded two duplicate email rows and reproduced a failed unique-index build. I checked that both rows were preserved and the validator was already active. After I removed the duplicate in the disposable test database, two migration reruns succeeded and a new duplicate insert was rejected. That verified recovery after a partial migration.
