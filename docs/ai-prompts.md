@@ -1,6 +1,20 @@
 # AI prompts
 
-This log covers the exact Codex-recommended Hermes implementation prompts actually dispatched, in order. Codex also assists with research and design; those conversations are not reproduced here. For each significant prompt, record what was asked, what was returned, and any correction. The assignment requires at least one actual incorrect result and what was done about it; record genuine examples, not invented ones. If no AI is used, state that and describe the process instead.
+The opening brief consolidates the original setup and research requests. The Hermes implementation prompts below it are recorded verbatim in dispatch order, with the outcome, verification, and any correction. The assignment requires at least one actual incorrect result and an account of how it was corrected.
+
+## Initial Codex brief — Research, technical design, and orchestration
+
+*Consolidated from the original setup and planning messages.*
+
+> First, study the Fleet Maintenance assignment ZIP and explain the product, all ten required features, and the submission criteria. Treat the original README and Markdown templates as the project's source of truth. Research comparable engineering take-homes that require an AI usage log. Use published briefs and rubrics to identify what reviewers actually assess and what evidence we should preserve for the interview.
+>
+> I own the project, initiate each phase, and make the product, merge, and release decisions. Codex leads the thinking: research the requirements, compare technical options, surface ambiguous rules, work through edge cases, and document the design and acceptance checks before implementation. Hermes owns implementation, including code changes and tests. I may work directly in Hermes or ask Codex to delegate a scoped task. Codex should independently review the resulting diff and test evidence against the assignment.
+>
+> Set up a fresh Hermes implementation chat for this workspace. Review the installed settings, skills, tools, and plugins. Verify that Codex can follow a live turn, recover prior work from saved history, and identify the current state by checking the repository. Validate both follow-ups in the main worker chat and separate chats in the same workspace. Keep the task, chat, branch, and changes traceable so work from separate chats stays attributable.
+>
+> Use MERN. Research a maintainable architecture for MongoDB, Express, React, and Node.js. Resolve correctness risks early, especially concurrent odometer updates, role and assignment checks, service transitions, append-only audit history, and overdue alerts across service cycles. Keep implementation handoffs short and technical, with one outcome at a time. Tie each technical term to a concrete engineering decision and a check I can understand and explain. Implement and verify the core features before tuning performance. Measure query behavior and latency before deciding where indexing or caching is warranted.
+>
+> Preserve the build sequence in Git. The first commit contains only the original ZIP files, byte for byte. The second establishes versioned agent instructions, project context, assignment documentation, and repo-local Graphify. Use the code graph to navigate and assess impact, then verify findings against source and tests. Build the application in small, verified commits. Start with a private GitHub repository and leave publication and deployment decisions to me. Maintain the original assignment docs as work progresses, and record the exact Hermes implementation prompts used, what they produced, and what we genuinely corrected.
 
 ## FM-000 — Establish the assignment baseline
 
