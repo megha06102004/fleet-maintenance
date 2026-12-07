@@ -1,0 +1,19 @@
+# Agent instructions are versioned, not application source.
+/.hermes/skills/
+
+# Generated output and local workspaces
+/graphify-out/
+/.worktrees/
+/.scratch/
+/.local/
+node_modules/
+dist/
+build/
+coverage/
+
+# Keep sensitive local inputs outside the corpus even without Git ignore rules.
+.env
+.env.*
+*.pem
+*.key
+*.log

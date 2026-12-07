@@ -1,8 +1,18 @@
 # Plan
 
-Answer each of these, in your own words.
+The assignment's roughly 12 hours is a sizing guide, not an elapsed measurement. Record per-session estimates before work and actual elapsed time alongside checks and cuts. No reliable elapsed time was captured for FM-000 or FM-001.
 
-- How did you break the work into sessions?
-- What order did you build in, and why that order?
-- What did you estimate versus what it actually took?
-- What did you cut when you ran short?
+| Increment | Dependency and intended evidence | Status |
+| --- | --- | --- |
+| FM-000: baseline | Preserve the brief before adding anything; compare ZIP and Git bytes. | Eight-file import verified at `c8d1fdd`. |
+| FM-001: repo context and Graphify | Establish ownership, design context and local review tools before app work. | Codex verified the setup scope, documentation links, Hermes skill discovery and Graphify exclusions. The [prompt log](ai-prompts.md) records the implementation and review. |
+| Foundation and sign-in | Resolve runtime choices and access rules first; verify repeatable local startup, migrations, both roles and server-side authorization. | Planned |
+| Vehicles and odometer | Needs auth and persistence; verify archive/restore and monotonic updates under concurrent writes. | Planned |
+| Service lifecycle, assignments and timeline | Needs vehicle baselines and agreed transitions; verify atomic completion and timeline. | Planned |
+| Search, filters and CSV | Needs stable service shape and viewer scope; verify paging, totals, CSV partial success and export access. | Planned |
+| Due reconciliation, alerts and dashboard | Needs lifecycle and alert policy; test both thresholds, dismissal across cycles, reporting counts and sleeping-host recovery. | Planned |
+| End-to-end, seed and release | Verify the [ten goals](project-context.md), both demo roles, live URL and submission checklist; human decides publication. | Planned |
+
+## Actual cuts and deferred work
+
+No time-driven cuts recorded. FM-001 explicitly deferred app scaffolding, framework installation, runtime services, CI, remote changes, and deployment. Stretch goals come after the required goals. Record later cuts, impact and the reason rather than counting deferred work as done.

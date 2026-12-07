@@ -10,3 +10,14 @@ venv/
 .env.*.local
 *.log
 .DS_Store
+
+# Generated developer output and local-only inputs
+/graphify-out/
+/.worktrees/
+/.scratch/
+/.local/
+.env.*
+!.env.example
+*.pem
+*.key
+coverage/
