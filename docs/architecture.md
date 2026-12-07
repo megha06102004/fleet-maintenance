@@ -23,6 +23,7 @@ From the repository root, use `nvm install` if the pinned runtime is absent, the
 | Command | Result |
 | --- | --- |
 | `npm ci` | Install both workspaces from the root lockfile. |
+| `npm run lint` | Run ESLint flat-config checks on application source, Vite config, scripts, and MongoDB integration tests. Warnings fail the check. |
 | `npm run dev` | Start Vite on `http://127.0.0.1:5173` and Express on loopback port `3000`; override with `WEB_PORT` and `PORT`. |
 | `npm run typecheck` | Check both TypeScript workspaces. |
 | `npm run build` | Compile Express and bundle the React app. |
@@ -49,6 +50,12 @@ Verification used two environments: Compose CLI v5.5.1 validated the manifest an
 
 References: [Node driver connection targets](https://www.mongodb.com/docs/drivers/node/current/connect/connection-targets/) and [transactions](https://www.mongodb.com/docs/drivers/node/current/crud/transactions/).
 
+## Continuous integration
+
+The [CI workflow](../.github/workflows/ci.yml) runs one Ubuntu 24.04 job with a 15-minute limit for pull requests targeting `main`, pushes to `main`, and manual dispatch. It grants only `contents: read`, does not persist checkout credentials, pins both actions by commit, and uses no repository secrets or deployment steps. Node comes from `.nvmrc`; the root engine checks enforce the bundled npm version. The workflow disables package-manager caching and uses `npm ci`, lint, typecheck, and the smoke command's built-in build.
+
+After HTTP smoke, CI starts the existing Compose MongoDB service under a project name unique to the run attempt. It waits at most 90 seconds for health, shows Mongo logs if startup fails, passes the loopback URI only to the integration step, and removes the job's volume after a startup attempt even when startup or tests fail. Both local reviews used clean snapshots and a native MongoDB 8.0.34 `rs0` fixture on port `37117`. `actionlint` and `docker compose config --quiet` passed. A hosted Actions run still needs to verify container startup and teardown.
+
 ## Proposed next pieces
 
 Add identity, fleet, servicing, and reporting modules only as their behavior lands. Express will own validation and authorization; the client will never connect directly to MongoDB. The migration and integration suite use the official MongoDB Node.js driver, pinned at 7.10.0 in the API workspace.
@@ -66,4 +73,4 @@ Atlas Free plus a single Render Free web service is a candidate topology, not a 
 
 ## Scope boundaries
 
-FM-003 stops at the local persistence fixture and `users` migration. Authentication, password hashing, other domain collections, runtime database wiring, CI, and deployment remain out of scope. The modular monolith avoids separate services and speculative caching so the core lifecycle and access rules can be proven first. Record stretch features and any cuts separately from deferred work.
+The persistence implementation stops at the local fixture and `users` migration. FM-005 adds verification only, without changing application behavior. Authentication, password hashing, other domain collections, runtime database wiring, and deployment remain out of scope. The modular monolith avoids separate services and speculative caching so the core lifecycle and access rules can be proven first. Record stretch features and any cuts separately from deferred work.

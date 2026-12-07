@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      COMPOSE_PROJECT_NAME: fleet-ci-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pinned Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run smoke
+
+      - name: Start MongoDB and wait for a writable primary
+        id: mongo_start
+        run: docker compose up -d --wait --wait-timeout 90 mongo
+
+      - name: Show MongoDB logs if startup failed
+        if: ${{ failure() && steps.mongo_start.outcome == 'failure' }}
+        run: docker compose logs --no-color --tail=100 mongo
+
+      - name: Test MongoDB migrations and transactions
+        env:
+          MONGODB_TEST_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0&directConnection=true
+        run: npm run test:mongo -w @fleet/api
+
+      - name: Remove the job's MongoDB fixture and volume
+        if: ${{ always() && steps.mongo_start.outcome != '' && steps.mongo_start.outcome != 'skipped' }}
+        run: docker compose down --volumes

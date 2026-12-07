@@ -109,3 +109,21 @@ Hermes returned an OpenAPI 3.1.1 document and a Zod validator for the public hea
 ### What I corrected and how
 
 I saw the first smoke run receive HTTP 200 for a query the new contract rejected. Hermes wired Zod validation into the route and returned a fixed HTTP 400 problem response for that case. I also noticed that the first smoke guard enumerated every OpenAPI path and method, which would make future API additions fail the health check. I asked Hermes to scope the assertions to the health GET operation. I added a separate path and a HEAD operation to a disposable copy of the spec, validated it again, and confirmed all four smoke checks still passed.
+
+## FM-005 — Reproducible CI and lint
+
+### Prompt
+
+> Add least-privilege CI and an ESLint flat config per /home/radical/.local/state/fleet-maintenance/FM-005-context.md. Verify lint, typecheck, HTTP smoke and replica-set integration from a clean checkout, then commit locally.
+
+### What I got
+
+Hermes added a read-only GitHub Actions workflow, pinned both actions by commit, and configured an isolated MongoDB Compose project for each run attempt. I checked both pins against the official release tags and ran `actionlint` and Compose configuration validation. From a clean copy of the reviewed Git tree, I reran the locked install, lint, typecheck, production build, four HTTP smoke checks, and four MongoDB checks. The lockfile hash stayed the same. I used a native MongoDB 8.0.34 replica set because the local Docker daemon was inactive. The GitHub-hosted run and container lifecycle still need verification. I refreshed the local Graphify AST index after the lint config changed.
+
+### Review prompt
+
+> Close the ESLint glob coverage gap: lint missed an invalid API .test.ts and web .mjs in a clean snapshot. Cover app and script JS/TS by workspace, verify both probes fail lint, and amend the local CI commit with this prompt.
+
+### What I corrected and how
+
+The original lint command passed with two deliberately invalid files in a disposable checkout. The TypeScript glob missed a new API test, and the JavaScript rules skipped a new web module. I asked Hermes to apply its rules by workspace. I repeated the probes on the revised Git tree and confirmed that ESLint rejected the TypeScript file for an unused variable and the JavaScript module for an undefined function. The clean tree passed lint.
