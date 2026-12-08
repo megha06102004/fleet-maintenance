@@ -73,3 +73,9 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** Create a due record and its sequence-1 event in one caller transaction, and allow that create on an archived vehicle. Page history by descending record ID. Keep technician reads denied.
 - **Rejected:** Inferring a service threshold, adding due dates or assignments, and using a count to choose the first timeline sequence.
 - **Why:** Archive currently changes listing only, and no approved rule blocks a manual record. The transaction keeps the record and audit event together without mutating the vehicle. Transition and assignment rules stay deferred.
+
+## Decision 13 — Serialize assignments and description edits on the service record
+
+- **Chose:** Normalize technician membership with one unique pair, and advance the shared service record version in the same transaction as each membership change or description edit. Use the successful database write time for assignment and event timestamps.
+- **Rejected:** Independent membership and description writes, request-start timestamps, and paging assignment IDs before verifying the joined record exists.
+- **Why:** A stale edit must retry against current membership. Duplicate target-state requests produce no extra audit events, and missing joined records do not hide valid pages.

@@ -15,7 +15,8 @@ const grants = {
   vehicles: ['find', 'insert', 'update'],
   odometerReadings: ['find', 'insert'],
   serviceEvents: ['find', 'insert'],
-  serviceRecords: ['find', 'insert'],
+  serviceRecords: ['find', 'insert', 'update'],
+  assignments: ['find', 'insert', 'remove'],
 };
 
 test('runtime role lists only the collection actions the application uses', async () => {
@@ -107,14 +108,22 @@ test('authenticated runtime principal can append timeline events but not edit th
     await assertDenied(scoped.collection('serviceEvents').deleteOne({ serviceRecordId: recordId }));
     await assertDenied(scoped.collection('serviceEvents').drop());
     await assertDenied(scoped.dropDatabase());
-    await assertDenied(scoped.collection('assignments').findOne({}));
+    await assertDenied(scoped.collection('alertDismissals').findOne({}));
+    const assignmentId = new ObjectId();
+    await scoped.collection('assignments').insertOne({
+      _id: assignmentId, serviceRecordId: recordId, technicianId: actorId, assignedAt: at,
+    });
+    assert.ok(await scoped.collection('assignments').findOne({ _id: assignmentId }));
+    await assertDenied(scoped.collection('assignments').updateOne({ _id: assignmentId }, { $set: { assignedAt: new Date() } }));
+    assert.equal((await scoped.collection('assignments').deleteOne({ _id: assignmentId })).deletedCount, 1);
+    await assertDenied(scoped.collection('assignments').drop());
     const serviceId = new ObjectId();
     await scoped.collection('serviceRecords').insertOne({
       _id: serviceId, vehicleId: recordId, description: 'Manual', status: 'due',
       version: new Int32(1), createdAt: at, updatedAt: at,
     });
     assert.equal(String((await scoped.collection('serviceRecords').findOne({ _id: serviceId }))._id), String(serviceId));
-    await assertDenied(scoped.collection('serviceRecords').updateOne({ _id: serviceId }, { $set: { description: 'changed' } }));
+    assert.equal((await scoped.collection('serviceRecords').updateOne({ _id: serviceId }, { $set: { description: 'changed' } })).matchedCount, 1);
     await assertDenied(scoped.collection('serviceRecords').deleteOne({ _id: serviceId }));
     await assertDenied(scoped.collection('serviceRecords').drop());
     await assert.rejects(scoped.collection('serviceEvents').insertOne({

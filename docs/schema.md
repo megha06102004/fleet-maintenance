@@ -1,6 +1,6 @@
 # Schema
 
-## Implemented: `users`, `sessions`, `vehicles`, `odometerReadings`, `serviceEvents`, and `serviceRecords`
+## Implemented: `users`, `sessions`, `vehicles`, `odometerReadings`, `serviceEvents`, `serviceRecords`, and `assignments`
 
 The ordered migration CLI first applies `001-users`. It creates `users` with a strict validator, or handles `NamespaceExists` by applying the same validator via [`collMod`](https://www.mongodb.com/docs/manual/reference/command/collmod/). `emailNormalized` and `passwordHash` are required BSON strings; `role` is required and accepts only `manager` or `technician`. The unique ascending index `users_emailNormalized_unique` enforces exact stored-value uniqueness. Sign-in normalizes the submitted email and verifies the stored Argon2id PHC hash. The validator does not provision users or verify hash parameters.
 
@@ -18,18 +18,19 @@ Registration is trimmed, runs of ASCII spaces collapse, and letters are uppercas
 
 `006-service-records` adds strict `serviceRecords`: `_id:ObjectId`, `vehicleId:ObjectId`, nonblank `description` of at most 2000 code points, `status` of `due`, `booked`, `in_service`, or `completed`, positive `version:int`, and `createdAt`/`updatedAt:date`. No kind, due time, schedule, assignment, or baseline fields are stored. The built-in `_id` index is the record identity. `serviceRecords_vehicleId_id` supports newest-first history for one vehicle. Create writes status `due` and version 1 only. Reruns keep existing records.
 
+`007-assignments` adds strict `_id:ObjectId`, `serviceRecordId:ObjectId`, `technicianId:ObjectId`, and `assignedAt:date`. The unique `assignments_record_technician_unique` index enforces one row per pair and supports roster paging. `assignments_technician_record` orders each technician's assignments by descending service record ID. Reruns preserve existing rows.
+
 ## Proposed collections
 
 Candidate BSON types follow. Each collection has an `_id:ObjectId`; references use `ObjectId`, timestamps use BSON `date`, and integer odometer/distance values are proposed as `long` in the agreed base unit. Nullability, field names, and the complete index set must be verified at implementation.
 
 | Collection | Proposed fields beyond `_id` | Ownership and candidate constraints / indexes |
 | --- | --- | --- |
-| `assignments` | `serviceRecordId:ObjectId`, `technicianId:ObjectId`, `assignedAt:date` | Service records N:M technicians; unique pair, reverse index by technician and record. |
 | `alertDismissals` | `serviceRecordId:ObjectId`, `dismissedBy:ObjectId`, `dismissedAt:date` | Candidate unique cycle identity using the preventive record ID, subject to cycle policy; a later cycle gets a new identity. |
 
 ## Enforcement and denormalization
 
-Use database validators and unique indexes for durable field and identity constraints. Enforce cross-document references, technician role eligibility, viewer scope, and allowed transitions in application services; guard state-changing writes with database predicates and transactions. Vehicle odometer increases compare the proposed BSON long with the stored snapshot inside the write predicate, then append the reading in that transaction. Service timeline appends use the caller-supplied sequence inside the caller's active transaction. Manual service creation writes the record and its first event in that same transaction. Assignment and transition rules remain a proposal.
+Use database validators and unique indexes for durable field and identity constraints. Enforce cross-document references, technician role eligibility, viewer scope, and allowed transitions in application services; guard state-changing writes with database predicates and transactions. Vehicle odometer increases compare the proposed BSON long with the stored snapshot inside the write predicate, then append the reading in that transaction. Service timeline appends use the caller-supplied sequence inside the caller's active transaction. Manual service creation writes the record and its first event in that same transaction. Assignment changes advance the service version and append the corresponding event atomically; technician description edits advance the same version without appending an event. Lifecycle transitions remain proposed.
 
 Store current odometer and the last completed-service baselines on `vehicles` for threshold checks without replaying history. `odometerReadings` and `serviceEvents` retain provenance; transactions must keep snapshots, history and timeline consistent. Store effective due time on the record so late reconciliation does not restart grace.
 

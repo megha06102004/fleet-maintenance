@@ -16,7 +16,8 @@ The assignment's roughly 12 hours is a sizing guide, not an elapsed measurement.
 | FM-009: odometer updates and history | Add an atomic monotonic write and append-only reading history before service thresholds. | Hermes verified conditional increases, equal and lower readings, concurrent writes, and rollback of a genuine increase plus initial create on MongoDB 8.0.38. The distance unit name and initial service baselines remain open. |
 | FM-010: append-only service timeline | Store typed events and collection-scoped privileges before service-record routes. | Hermes verified caller-supplied order, transactional append and rollback, inactive-session rejection, and authenticated denial of update, delete, and drop. CI skips the authenticated proof unless `MONGODB_AUTH_TEST_URI` is set. |
 | FM-011: service creation and vehicle history | Add a manager create and paged history with one transactional audit event before assignments and transitions. | Hermes verified role enforcement, archived-vehicle history, mounted-route error codes, and record/event rollback on MongoDB 8.0.38. |
-| Service lifecycle, assignments and transitions | Needs the manual record plus agreed transitions; verify atomic completion. | Planned |
+| FM-012: technician assignments | Add a unique technician-record relation, scoped visibility, and version-guarded description edits. | Hermes and Codex verified concurrent retries, stale edit rejection after unassignment, transactional rollback, and both resume regressions. The clean suite passed all 21 MongoDB checks with the authenticated fixture. |
+| Service lifecycle and transitions | Needs agreed transitions and service baselines; verify atomic completion. | Planned |
 | Search, filters and CSV | Needs stable service shape and viewer scope; verify paging, totals, CSV partial success and export access. | Planned |
 | Due reconciliation, alerts and dashboard | Needs lifecycle and alert policy; test both thresholds, dismissal across cycles, reporting counts and sleeping-host recovery. | Planned |
 | End-to-end, seed and release | Verify the [ten goals](project-context.md), both demo roles, live URL and submission checklist; human decides publication. | Planned |
@@ -40,3 +41,5 @@ FM-009 was estimated at 20–30 minutes for implementation and independent revie
 FM-010 was estimated at 25–35 minutes for implementation and independent review. Roughly 9 minutes elapsed from Hermes handoff through the independent clean run. The restricted role also passed the built API's sign-in, vehicle creation, odometer edit, and logout. No time-driven cuts were made.
 
 FM-011 was estimated at 20–30 minutes for implementation and independent review. About 9 minutes elapsed from Hermes handoff through independent review. The clean suite, authenticated role, and forced creation-event rollback passed. No time-driven cuts were made.
+
+FM-012 was estimated at 25–35 minutes. About 13 minutes elapsed across the initial worker run and the resumed implementation and review, excluding the pause for the model switch. No time-driven cuts were made.

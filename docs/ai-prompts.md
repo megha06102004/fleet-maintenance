@@ -251,3 +251,21 @@ I reran the locked install, lint, typecheck, build, four HTTP smoke checks, and 
 ### What I corrected and how
 
 I sent a malformed encoded ID to the new service detail route and got the vehicle-ID problem code. I asked Hermes to return the correct resource's error on each route. I reran both cases through the built API and confirmed detail returned `INVALID_SERVICE_ID` and vehicle history returned `INVALID_VEHICLE_ID`. I also saw the new MongoDB validator reject synthetic rows from earlier vehicle and authorization tests. Hermes updated those fixtures to use the new service-record shape, preserving their original assertions about archive and assignment isolation.
+
+## FM-012 — Technician assignments
+
+### Prompt
+
+> Implement compound-unique technician assignments with atomic timeline events and version-guarded description edits per /home/radical/.local/state/fleet-maintenance/FM-012-context.md. Verify visibility, idempotent retries, and concurrent unassignment, then commit locally.
+
+### What I got
+
+Hermes added manager-only assignment changes, scoped service detail and list, and description edits for currently assigned technicians. I ran the locked install, lint, typecheck, build, four HTTP smoke checks, and all 21 MongoDB checks from a clean snapshot with the authenticated fixture enabled. On the built API I verified cursor pagination across vehicles, one audit event for concurrent duplicate additions, and stable record and event state when an assignment was repeated. I forced a timeline insert to fail and confirmed that the removal rolled back. I also held a removal transaction while the technician's edit reached the shared service record. After the removal committed, the edit returned 404 and the description stayed unchanged.
+
+### Resume prompt
+
+> Resume FM-012 per /home/radical/.local/state/fleet-maintenance/FM-012-resume-context.md. Fix missing-record unassignment and post-join pagination, verify the complete suite, and commit locally.
+
+### What I corrected and how
+
+Grok 4.7 returned HTTP 402 during the first run. I preserved Hermes's changes and verified GPT-6.2-sol after the human switched models. I had reproduced a 204 when deleting an assignment from a nonexistent record, and a case where dangling assignments hid a valid page. I asked Hermes to check the parent first and apply the page limit after joining to service records. I reran both cases and confirmed a 404 for the missing parent and the expected visible records across both pages. The record and its assignment event now share the successful database update time. I validated the OpenAPI additions and checked that Graphify indexed the assignment module.

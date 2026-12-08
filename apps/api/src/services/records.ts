@@ -12,7 +12,7 @@ export interface ServiceRecordDocument {
   vehicleId: ObjectId;
   description: string;
   status: 'due';
-  version: Int32;
+  version: Int32 | number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -47,10 +47,6 @@ export async function createManualServiceRecord(db: Db, input: {
     });
     return { kind: 'created' as const, record: { _id: input.recordId, ...document } };
   }, transaction));
-}
-
-export async function readServiceRecord(db: Db, id: ObjectId) {
-  return db.collection<ServiceRecordDocument>('serviceRecords').findOne({ _id: id });
 }
 
 export async function listVehicleServiceRecords(db: Db, vehicleId: ObjectId, options: { after?: ObjectId; limit: number }) {

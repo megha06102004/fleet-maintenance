@@ -89,7 +89,7 @@ test('real cookie principals enforce role and assignment isolation on MongoDB', 
       _id, vehicleId, description: 'assignment fixture', status: 'due', version: new Int32(1), createdAt: at, updatedAt: at,
     })));
     await assignments.insertMany([[a, ids[1]], [b, ids[2]], [shared, ids[1]], [shared, ids[2]]]
-      .map(([serviceRecordId, technicianId]) => ({ serviceRecordId, technicianId })));
+      .map(([serviceRecordId, technicianId]) => ({ serviceRecordId, technicianId, assignedAt: at })));
 
     // These read-only probes are test routes, never mounted in the real application.
     const fixture = express();

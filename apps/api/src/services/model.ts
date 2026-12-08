@@ -4,6 +4,7 @@ import { z } from 'zod';
 const objectId = z.string().length(24).regex(/^[a-f0-9]+$/i);
 const description = z.string().trim().refine((value) => [...value].length >= 1 && [...value].length <= 2000);
 export const createServiceRecord = z.strictObject({ vehicleId: objectId, description });
+export const editServiceDescription = z.strictObject({ description });
 
 const historyQuery = z.strictObject({
   limit: z.string().regex(/^(?:[1-9][0-9]?|100)$(?![\s\S])/).transform(Number).optional(),

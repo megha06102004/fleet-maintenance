@@ -20,6 +20,8 @@ const problems = {
   INVALID_SERVICE_ID: [400, 'Bad Request', 'Provide a valid service record ID.'],
   INVALID_SERVICE_QUERY: [400, 'Bad Request', 'Provide valid service history parameters.'],
   SERVICE_NOT_FOUND: [404, 'Not Found', 'The service record was not found.'],
+  INVALID_TECHNICIAN_ID: [400, 'Bad Request', 'Provide a valid technician ID.'],
+  TECHNICIAN_NOT_FOUND: [404, 'Not Found', 'The technician was not found.'],
 } as const;
 
 export function problem(response: Response, code: keyof typeof problems) {

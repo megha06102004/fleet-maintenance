@@ -7,8 +7,9 @@ import { problem } from '../auth/problem.ts';
 import type { AuthDependencies } from '../auth/runtime.ts';
 import { allows, serviceScope } from '../authz/policy.ts';
 import { jsonInputError, parseJson, requireJson } from '../http-json.ts';
-import { createServiceRecord, historyOptions, parseServiceRecordId } from './model.ts';
-import { createManualServiceRecord, listVehicleServiceRecords, publicServiceRecord, readServiceRecord } from './records.ts';
+import { assignTechnician, editAssignedDescription, listAssignments, listScopedServiceRecords, publicAssignment, readVisibleServiceRecord, unassignTechnician } from './assignments.ts';
+import { createServiceRecord, editServiceDescription, historyOptions, parseServiceRecordId } from './model.ts';
+import { createManualServiceRecord, listVehicleServiceRecords, publicServiceRecord } from './records.ts';
 
 function serviceErrors(
   invalidBody: 'INVALID_SERVICE' | 'INVALID_SERVICE_QUERY',
@@ -46,15 +47,84 @@ export function createServiceRecordsRouter(deps?: AuthDependencies) {
     if (result?.kind !== 'created') return problem(response, 'VEHICLE_NOT_FOUND');
     response.location(`/api/v1/service-records/${recordId.toHexString()}`).status(201).json(publicServiceRecord(result.record));
   });
+  router.get('/', withPrincipal(deps, async (principal, request, response) => {
+    const scope = serviceScope(principal, 'service:read');
+    if (scope.kind === 'denied') return problem(response, 'FORBIDDEN');
+    const options = historyOptions(request.url);
+    if (!options) return problem(response, 'INVALID_SERVICE_QUERY');
+    if (!deps) throw new Error('Service storage is unavailable');
+    const rows = await listScopedServiceRecords(deps.db, scope, options);
+    const items = rows.slice(0, options.limit).map(publicServiceRecord);
+    response.json({ items, nextCursor: rows.length > options.limit ? items.at(-1)?.id ?? null : null });
+  }));
+  router.get('/:id/assignments', withPrincipal(deps, async (principal, request, response) => {
+    if (!allows(principal, 'assignment:manage')) return problem(response, 'FORBIDDEN');
+    const id = parseServiceRecordId(request.params.id);
+    if (!id) return problem(response, 'INVALID_SERVICE_ID');
+    const options = historyOptions(request.url);
+    if (!options) return problem(response, 'INVALID_SERVICE_QUERY');
+    if (!deps) throw new Error('Service storage is unavailable');
+    const rows = await listAssignments(deps.db, id, options);
+    if (!rows) return problem(response, 'SERVICE_NOT_FOUND');
+    const items = rows.slice(0, options.limit).map(publicAssignment);
+    response.json({ items, nextCursor: rows.length > options.limit ? items.at(-1)?.technicianId ?? null : null });
+  }));
+  const assign = [withPrincipal(deps, (principal, _req, res, next) => {
+    if (!allows(principal, 'assignment:manage')) return problem(res, 'FORBIDDEN');
+    next();
+  }), requireSameOrigin(deps?.origin ?? '')];
+  router.put('/:id/assignments/:technicianId', ...assign, async (request, response) => {
+    const id = parseServiceRecordId(request.params.id);
+    const technicianId = parseServiceRecordId(request.params.technicianId);
+    if (!id) return problem(response, 'INVALID_SERVICE_ID');
+    if (!technicianId) return problem(response, 'INVALID_TECHNICIAN_ID');
+    if (!deps) throw new Error('Service storage is unavailable');
+    const result = await assignTechnician(deps.db, {
+      serviceRecordId: id, technicianId, actorId: authenticatedPrincipal(response).id,
+    });
+    if (result?.kind === 'missing-record') return problem(response, 'SERVICE_NOT_FOUND');
+    if (result?.kind === 'missing-technician') return problem(response, 'TECHNICIAN_NOT_FOUND');
+    response.status(204).end();
+  });
+  router.delete('/:id/assignments/:technicianId', ...assign, async (request, response) => {
+    const id = parseServiceRecordId(request.params.id);
+    const technicianId = parseServiceRecordId(request.params.technicianId);
+    if (!id) return problem(response, 'INVALID_SERVICE_ID');
+    if (!technicianId) return problem(response, 'INVALID_TECHNICIAN_ID');
+    if (!deps) throw new Error('Service storage is unavailable');
+    const result = await unassignTechnician(deps.db, {
+      serviceRecordId: id, technicianId, actorId: authenticatedPrincipal(response).id,
+    });
+    if (result?.kind === 'missing-record') return problem(response, 'SERVICE_NOT_FOUND');
+    response.status(204).end();
+  });
   router.get('/:id', withPrincipal(deps, async (principal, request, response) => {
-    if (serviceScope(principal, 'service:read').kind !== 'all') return problem(response, 'FORBIDDEN');
+    const scope = serviceScope(principal, 'service:read');
+    if (scope.kind === 'denied') return problem(response, 'FORBIDDEN');
     if (!deps) throw new Error('Service storage is unavailable');
     const id = parseServiceRecordId(request.params.id);
     if (!id) return problem(response, 'INVALID_SERVICE_ID');
-    const row = await readServiceRecord(deps.db, id);
+    const row = await readVisibleServiceRecord(deps.db, id, scope);
     if (!row) return problem(response, 'SERVICE_NOT_FOUND');
     response.json(publicServiceRecord(row));
   }));
+  router.patch('/:id', withPrincipal(deps, (principal, _req, res, next) => {
+    if (serviceScope(principal, 'service:edit-description').kind !== 'assigned') return problem(res, 'FORBIDDEN');
+    next();
+  }), requireSameOrigin(deps?.origin ?? ''), requireJson, parseJson, async (request: Request, response: Response) => {
+    const input = editServiceDescription.safeParse(request.body);
+    if (!input.success) return problem(response, 'INVALID_SERVICE');
+    const id = parseServiceRecordId(request.params.id);
+    if (!id) return problem(response, 'INVALID_SERVICE_ID');
+    if (!deps) throw new Error('Service storage is unavailable');
+    const result = await editAssignedDescription(deps.db, {
+      serviceRecordId: id,
+      technicianId: authenticatedPrincipal(response).id,
+      description: input.data.description,
+    });
+    if (result?.kind !== 'edited') return problem(response, 'SERVICE_NOT_FOUND');
+    response.json(publicServiceRecord(result.record));
+  });
   router.use(serviceErrors('INVALID_SERVICE', 'INVALID_SERVICE_ID'));
   return router;
 }

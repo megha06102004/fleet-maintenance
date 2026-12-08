@@ -9,6 +9,7 @@ const migrations = [
   { id: '004-odometer-readings', apply: ensureOdometerReadings },
   { id: '005-service-events', apply: ensureServiceEvents },
   { id: '006-service-records', apply: ensureServiceRecords },
+  { id: '007-assignments', apply: ensureAssignments },
 ];
 
 async function ensureCollection(db: Db, name: string, validation: CreateCollectionOptions) {
@@ -205,6 +206,24 @@ async function ensureServiceRecords(db: Db) {
     { vehicleId: 1, _id: -1 },
     { name: 'serviceRecords_vehicleId_id' },
   );
+}
+
+async function ensureAssignments(db: Db) {
+  const properties = {
+    _id: { bsonType: 'objectId' },
+    serviceRecordId: { bsonType: 'objectId' },
+    technicianId: { bsonType: 'objectId' },
+    assignedAt: { bsonType: 'date' },
+  };
+  await ensureCollection(db, 'assignments', {
+    validator: { $jsonSchema: { bsonType: 'object', additionalProperties: false, required: Object.keys(properties), properties } },
+    validationLevel: 'strict',
+    validationAction: 'error',
+  });
+  await db.collection('assignments').createIndexes([
+    { key: { serviceRecordId: 1, technicianId: 1 }, name: 'assignments_record_technician_unique', unique: true },
+    { key: { technicianId: 1, serviceRecordId: -1 }, name: 'assignments_technician_record' },
+  ]);
 }
 
 async function main() {

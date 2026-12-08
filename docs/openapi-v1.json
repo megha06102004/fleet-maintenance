@@ -167,6 +167,21 @@
       }
     },
     "/api/v1/service-records": {
+      "get": {
+        "operationId": "listServiceRecords",
+        "summary": "Page all records as a manager or assigned records as a technician",
+        "description": "Descending record ID, across vehicles. Pass nextCursor as the exclusive after cursor. Duplicate or unknown parameters are rejected.",
+        "security": [{ "sessionCookie": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/ServicePageLimit" }, { "$ref": "#/components/parameters/ServicePageAfter" }],
+        "responses": {
+          "200": { "$ref": "#/components/responses/ServiceRecordPage" },
+          "400": { "$ref": "#/components/responses/VehicleProblem", "description": "INVALID_SERVICE_QUERY." },
+          "401": { "$ref": "#/components/responses/VehicleProblem", "description": "INVALID_SESSION." },
+          "403": { "$ref": "#/components/responses/VehicleProblem", "description": "FORBIDDEN." },
+          "500": { "$ref": "#/components/responses/VehicleProblem", "description": "INTERNAL_ERROR." },
+          "503": { "$ref": "#/components/responses/VehicleProblem", "description": "AUTH_UNAVAILABLE." }
+        }
+      },
       "post": {
         "operationId": "createServiceRecord",
         "summary": "Create a manual service record as a manager",
@@ -200,18 +215,104 @@
     "/api/v1/service-records/{id}": {
       "get": {
         "operationId": "getServiceRecord",
-        "summary": "Read a service record as a manager",
-        "description": "Technician access is denied until assignment-based service reads land. A malformed path returns INVALID_SERVICE_ID.",
+        "summary": "Read a service record as a manager or assigned technician",
+        "description": "Technicians see only their currently assigned records. A malformed path returns INVALID_SERVICE_ID.",
         "security": [{ "sessionCookie": [] }],
         "parameters": [{ "$ref": "#/components/parameters/ServiceRecordId" }],
         "responses": {
           "200": { "$ref": "#/components/responses/ServiceRecordView" },
           "400": { "$ref": "#/components/responses/VehicleProblem", "description": "INVALID_SERVICE_ID: malformed ObjectId or path encoding." },
           "401": { "$ref": "#/components/responses/VehicleProblem", "description": "INVALID_SESSION: missing or invalid session." },
-          "403": { "$ref": "#/components/responses/VehicleProblem", "description": "FORBIDDEN: manager service read is required." },
-          "404": { "$ref": "#/components/responses/VehicleProblem", "description": "SERVICE_NOT_FOUND: no service record with this ID." },
+          "403": { "$ref": "#/components/responses/VehicleProblem", "description": "FORBIDDEN: service read scope is required." },
+          "404": { "$ref": "#/components/responses/VehicleProblem", "description": "SERVICE_NOT_FOUND: the record is missing or outside the caller's scope." },
           "500": { "$ref": "#/components/responses/VehicleProblem", "description": "INTERNAL_ERROR: unexpected failure." },
           "503": { "$ref": "#/components/responses/VehicleProblem", "description": "AUTH_UNAVAILABLE: auth is not configured." }
+        }
+      },
+      "patch": {
+        "operationId": "editServiceDescription",
+        "summary": "Edit a service description as a currently assigned technician",
+        "description": "Managers cannot edit descriptions. Requires same-origin mutation checks and uncompressed UTF-8 JSON up to 4 KiB. Only description may change; it is trimmed and must contain 1–2000 code points after trimming.",
+        "security": [{ "sessionCookie": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/ServiceRecordId" }, { "$ref": "#/components/parameters/FleetRequest" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": {
+          "type": "object", "additionalProperties": false, "required": ["description"],
+          "properties": { "description": { "type": "string" } }
+        } } } },
+        "responses": {
+          "200": { "$ref": "#/components/responses/ServiceRecordView" },
+          "400": { "$ref": "#/components/responses/VehicleProblem", "description": "INVALID_SERVICE_ID or INVALID_SERVICE." },
+          "401": { "$ref": "#/components/responses/VehicleProblem", "description": "INVALID_SESSION." },
+          "403": { "$ref": "#/components/responses/VehicleProblem", "description": "FORBIDDEN or CSRF_REJECTED." },
+          "404": { "$ref": "#/components/responses/VehicleProblem", "description": "SERVICE_NOT_FOUND: missing or unassigned record." },
+          "413": { "$ref": "#/components/responses/VehicleProblem", "description": "BODY_TOO_LARGE." },
+          "415": { "$ref": "#/components/responses/VehicleProblem", "description": "UNSUPPORTED_MEDIA_TYPE." },
+          "500": { "$ref": "#/components/responses/VehicleProblem", "description": "INTERNAL_ERROR." },
+          "503": { "$ref": "#/components/responses/VehicleProblem", "description": "AUTH_UNAVAILABLE." }
+        }
+      }
+    },
+    "/api/v1/service-records/{id}/assignments": {
+      "get": {
+        "operationId": "listServiceAssignments",
+        "summary": "Page a service record's technicians as a manager",
+        "description": "Descending technician ID. Pass nextCursor as the exclusive after cursor.",
+        "security": [{ "sessionCookie": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/ServiceRecordId" }, { "$ref": "#/components/parameters/ServicePageLimit" }, { "$ref": "#/components/parameters/ServicePageAfter" }],
+        "responses": {
+          "200": {
+            "description": "One page of assignments.",
+            "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+            "content": { "application/json": { "schema": {
+              "type": "object", "additionalProperties": false, "required": ["items", "nextCursor"],
+              "properties": {
+                "items": { "type": "array", "maxItems": 100, "items": {
+                  "type": "object", "additionalProperties": false, "required": ["technicianId", "assignedAt"],
+                  "properties": { "technicianId": { "$ref": "#/components/schemas/VehicleId" }, "assignedAt": { "type": "string", "format": "date-time" } }
+                } },
+                "nextCursor": { "type": ["string", "null"], "pattern": "^[a-f0-9]{24}$" }
+              }
+            } } }
+          },
+          "400": { "$ref": "#/components/responses/VehicleProblem", "description": "INVALID_SERVICE_ID or INVALID_SERVICE_QUERY." },
+          "401": { "$ref": "#/components/responses/VehicleProblem", "description": "INVALID_SESSION." },
+          "403": { "$ref": "#/components/responses/VehicleProblem", "description": "FORBIDDEN." },
+          "404": { "$ref": "#/components/responses/VehicleProblem", "description": "SERVICE_NOT_FOUND." },
+          "500": { "$ref": "#/components/responses/VehicleProblem", "description": "INTERNAL_ERROR." },
+          "503": { "$ref": "#/components/responses/VehicleProblem", "description": "AUTH_UNAVAILABLE." }
+        }
+      }
+    },
+    "/api/v1/service-records/{id}/assignments/{technicianId}": {
+      "parameters": [{ "$ref": "#/components/parameters/ServiceRecordId" }, { "name": "technicianId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/VehicleId" } }, { "$ref": "#/components/parameters/FleetRequest" }],
+      "put": {
+        "operationId": "assignServiceTechnician",
+        "summary": "Ensure a current technician is assigned as a manager",
+        "description": "Bodyless same-origin mutation. Repeating an existing assignment does not change the version, timestamp, or timeline.",
+        "security": [{ "sessionCookie": [] }],
+        "responses": {
+          "204": { "description": "Technician assigned.", "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } } },
+          "400": { "$ref": "#/components/responses/VehicleProblem", "description": "INVALID_SERVICE_ID or INVALID_TECHNICIAN_ID." },
+          "401": { "$ref": "#/components/responses/VehicleProblem", "description": "INVALID_SESSION." },
+          "403": { "$ref": "#/components/responses/VehicleProblem", "description": "FORBIDDEN or CSRF_REJECTED." },
+          "404": { "$ref": "#/components/responses/VehicleProblem", "description": "SERVICE_NOT_FOUND or TECHNICIAN_NOT_FOUND." },
+          "500": { "$ref": "#/components/responses/VehicleProblem", "description": "INTERNAL_ERROR." },
+          "503": { "$ref": "#/components/responses/VehicleProblem", "description": "AUTH_UNAVAILABLE." }
+        }
+      },
+      "delete": {
+        "operationId": "unassignServiceTechnician",
+        "summary": "Ensure a technician is not assigned as a manager",
+        "description": "Bodyless same-origin mutation. An absent assignment on an existing record is a no-op, including for former technicians.",
+        "security": [{ "sessionCookie": [] }],
+        "responses": {
+          "204": { "description": "Assignment absent.", "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } } },
+          "400": { "$ref": "#/components/responses/VehicleProblem", "description": "INVALID_SERVICE_ID or INVALID_TECHNICIAN_ID." },
+          "401": { "$ref": "#/components/responses/VehicleProblem", "description": "INVALID_SESSION." },
+          "403": { "$ref": "#/components/responses/VehicleProblem", "description": "FORBIDDEN or CSRF_REJECTED." },
+          "404": { "$ref": "#/components/responses/VehicleProblem", "description": "SERVICE_NOT_FOUND." },
+          "500": { "$ref": "#/components/responses/VehicleProblem", "description": "INTERNAL_ERROR." },
+          "503": { "$ref": "#/components/responses/VehicleProblem", "description": "AUTH_UNAVAILABLE." }
         }
       }
     },
@@ -364,6 +465,8 @@
     "parameters": {
       "VehicleId": { "name": "id", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/VehicleId" } },
       "ServiceRecordId": { "name": "id", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/VehicleId" } },
+      "ServicePageLimit": { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 25 } },
+      "ServicePageAfter": { "name": "after", "in": "query", "schema": { "$ref": "#/components/schemas/VehicleId" } },
       "ServiceVehicleId": { "name": "vehicleId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/VehicleId" } },
       "FleetRequest": {
         "in": "header",
