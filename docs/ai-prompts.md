@@ -231,3 +231,23 @@ Hermes added the service-event migration, ordered timeline reads, and a collecti
 ### What I corrected and how
 
 I reproduced an append using a MongoDB session that had no active transaction. I asked Hermes to require an active transaction and tie each event type to its own details in TypeScript. I reran the inactive-session case and confirmed no event was written. I also verified the new store and runtime role in the refreshed local Graphify index.
+
+## FM-011 — Service creation and vehicle history
+
+### Prompt
+
+> Implement manager service-record creation and paged vehicle history with a transactional audit event per /home/radical/.local/state/fleet-maintenance/FM-011-context.md. Verify role enforcement, archive visibility, and record/event rollback on MongoDB, then commit locally.
+
+### What I got
+
+Hermes added manager service creation, record detail, and paged vehicle history. I verified through the built API that creation committed the record and one sequence-1 event naming the signed-in manager. I forced the event insert to fail and checked that neither the record nor the event persisted. I tested two vehicles, verified descending cursor pagination and manager access to archived history, and confirmed the technician requests were denied. The restricted MongoDB role supported the new routes, and MongoDB rejected service-record updates and deletes under that role.
+
+I reran the locked install, lint, typecheck, build, four HTTP smoke checks, and all 19 MongoDB checks from a clean snapshot with the authenticated fixture enabled. I checked the OpenAPI schema and confirmed that the existing route and component definitions stayed intact. Graphify indexed the new service modules.
+
+### Review prompt
+
+> Correct malformed path decoding in service detail to return INVALID_SERVICE_ID while vehicle history keeps INVALID_VEHICLE_ID. Add focused mounted-route checks and record this review prompt.
+
+### What I corrected and how
+
+I sent a malformed encoded ID to the new service detail route and got the vehicle-ID problem code. I asked Hermes to return the correct resource's error on each route. I reran both cases through the built API and confirmed detail returned `INVALID_SERVICE_ID` and vehicle history returned `INVALID_VEHICLE_ID`. I also saw the new MongoDB validator reject synthetic rows from earlier vehicle and authorization tests. Hermes updated those fixtures to use the new service-record shape, preserving their original assertions about archive and assignment isolation.

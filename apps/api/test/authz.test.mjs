@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { promisify } from 'node:util';
 import { argon2id, hash } from 'argon2';
 import express from 'express';
-import { ObjectId } from 'mongodb';
+import { Int32, ObjectId } from 'mongodb';
 import { createApp } from '../src/app.ts';
 import { withPrincipal } from '../src/auth/guard.ts';
 import { createAuthRuntime } from '../src/auth/runtime.ts';
@@ -83,7 +83,11 @@ test('real cookie principals enforce role and assignment isolation on MongoDB', 
     const [a, b, shared, unassigned] = Array.from({ length: 4 }, () => new ObjectId());
     const records = db.collection('serviceRecords');
     const assignments = db.collection('assignments');
-    await records.insertMany([a, b, shared, unassigned].map((_id) => ({ _id })));
+    const at = new Date('2026-01-01T00:00:00.000Z');
+    const vehicleId = new ObjectId();
+    await records.insertMany([a, b, shared, unassigned].map((_id) => ({
+      _id, vehicleId, description: 'assignment fixture', status: 'due', version: new Int32(1), createdAt: at, updatedAt: at,
+    })));
     await assignments.insertMany([[a, ids[1]], [b, ids[2]], [shared, ids[1]], [shared, ids[2]]]
       .map(([serviceRecordId, technicianId]) => ({ serviceRecordId, technicianId })));
 

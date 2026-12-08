@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
 import { argon2id, hash } from 'argon2';
-import { ObjectId } from 'mongodb';
+import { Int32, ObjectId } from 'mongodb';
 import { createApp } from '../src/app.ts';
 import { createAuthRuntime } from '../src/auth/runtime.ts';
 import { closeHttp, listen } from '../src/http.ts';
@@ -189,7 +189,10 @@ test('manager vehicle endpoints preserve scope and archive state on MongoDB', { 
     assert.equal(edited.odometer, example.odometer);
     assert.equal(edited.createdAt, created.createdAt);
     const vehicleId = new ObjectId(id);
-    const synthetic = { _id: new ObjectId(), vehicleId, note: 'synthetic linked fixture, not service history' };
+    const synthetic = {
+      _id: new ObjectId(), vehicleId, description: 'synthetic linked fixture, not service history',
+      status: 'due', version: new Int32(1), createdAt: new Date('2026-01-01T00:00:00.000Z'), updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+    };
     const serviceFixture = db.collection('serviceRecords');
     await serviceFixture.insertOne(synthetic);
     const archived = await expectJson(await write('POST', `/${id}/archive`));
@@ -213,7 +216,11 @@ test('manager vehicle endpoints preserve scope and archive state on MongoDB', { 
     assert.equal(restored.odometer, Number.MAX_SAFE_INTEGER);
     assert.ok(restored.updatedAt >= archivedEdit.updatedAt);
     assert.deepEqual(await expectJson(await write('POST', `/${id}/restore`)), restored);
-    assert.deepEqual(await serviceFixture.findOne({ _id: synthetic._id }), synthetic);
+    const kept = await serviceFixture.findOne({ _id: synthetic._id });
+    assert.equal(String(kept.vehicleId), String(vehicleId));
+    assert.equal(kept.description, synthetic.description);
+    assert.equal(kept.status, 'due');
+    assert.equal(kept.version.valueOf(), 1);
     const unsupported = await call(`${base}/${id}`, { method: 'DELETE', cookie: manager, headers: csrf });
     assert.equal(unsupported.status, 404);
     assert.deepEqual(await unsupported.json(), { error: 'API route not found' });

@@ -67,3 +67,9 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** Require an active caller transaction for every timeline append, accept only a discriminated event union, and grant the runtime role exact collection actions with no inherited roles. A separate admin CLI provisions the role.
 - **Rejected:** Allocating sequence with a count or maximum, allowing an inactive session to write, built-in database roles, and creating the role during application startup.
 - **Why:** The future service mutation can append history in the same transaction that advances the record version. The database, not the absence of an HTTP route, denies update, delete, and drop. Atlas must apply the same action list through its own role UI or API.
+
+## Decision 12 — Manual service creation before lifecycle rules
+
+- **Chose:** Create a due record and its sequence-1 event in one caller transaction, and allow that create on an archived vehicle. Page history by descending record ID. Keep technician reads denied.
+- **Rejected:** Inferring a service threshold, adding due dates or assignments, and using a count to choose the first timeline sequence.
+- **Why:** Archive currently changes listing only, and no approved rule blocks a manual record. The transaction keeps the record and audit event together without mutating the vehicle. Transition and assignment rules stay deferred.

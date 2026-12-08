@@ -9,6 +9,7 @@ const grants = [
   ['vehicles', ['find', 'insert', 'update']],
   ['odometerReadings', ['find', 'insert']],
   ['serviceEvents', ['find', 'insert']],
+  ['serviceRecords', ['find', 'insert']],
 ] as const;
 
 export function runtimeRoleDefinition(database: string) {

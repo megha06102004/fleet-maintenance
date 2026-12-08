@@ -8,6 +8,7 @@ const migrations = [
   { id: '003-vehicles', apply: ensureVehicles },
   { id: '004-odometer-readings', apply: ensureOdometerReadings },
   { id: '005-service-events', apply: ensureServiceEvents },
+  { id: '006-service-records', apply: ensureServiceRecords },
 ];
 
 async function ensureCollection(db: Db, name: string, validation: CreateCollectionOptions) {
@@ -182,6 +183,27 @@ async function ensureServiceEvents(db: Db) {
   await db.collection('serviceEvents').createIndex(
     { serviceRecordId: 1, sequence: 1 },
     { name: 'serviceEvents_record_sequence_unique', unique: true },
+  );
+}
+
+async function ensureServiceRecords(db: Db) {
+  const properties = {
+    _id: { bsonType: 'objectId' },
+    vehicleId: { bsonType: 'objectId' },
+    description: { bsonType: 'string', minLength: 1, maxLength: 2000, pattern: '\\S' },
+    status: { bsonType: 'string', enum: ['due', 'booked', 'in_service', 'completed'] },
+    version: { bsonType: 'int', minimum: 1 },
+    createdAt: { bsonType: 'date' },
+    updatedAt: { bsonType: 'date' },
+  };
+  await ensureCollection(db, 'serviceRecords', {
+    validator: { $jsonSchema: { bsonType: 'object', additionalProperties: false, required: Object.keys(properties), properties } },
+    validationLevel: 'strict',
+    validationAction: 'error',
+  });
+  await db.collection('serviceRecords').createIndex(
+    { vehicleId: 1, _id: -1 },
+    { name: 'serviceRecords_vehicleId_id' },
   );
 }
 

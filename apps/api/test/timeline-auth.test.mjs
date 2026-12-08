@@ -4,7 +4,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
-import { Long, MongoClient, MongoServerError, ObjectId } from 'mongodb';
+import { Int32, Long, MongoClient, MongoServerError, ObjectId } from 'mongodb';
 import { runtimeRoleDefinition, runtimeRoleName } from '../src/db/runtime-role.ts';
 import { appendServiceEvent, readServiceEvents } from '../src/timeline/events.ts';
 
@@ -15,6 +15,7 @@ const grants = {
   vehicles: ['find', 'insert', 'update'],
   odometerReadings: ['find', 'insert'],
   serviceEvents: ['find', 'insert'],
+  serviceRecords: ['find', 'insert'],
 };
 
 test('runtime role lists only the collection actions the application uses', async () => {
@@ -106,7 +107,16 @@ test('authenticated runtime principal can append timeline events but not edit th
     await assertDenied(scoped.collection('serviceEvents').deleteOne({ serviceRecordId: recordId }));
     await assertDenied(scoped.collection('serviceEvents').drop());
     await assertDenied(scoped.dropDatabase());
-    await assertDenied(scoped.collection('serviceRecords').findOne({}));
+    await assertDenied(scoped.collection('assignments').findOne({}));
+    const serviceId = new ObjectId();
+    await scoped.collection('serviceRecords').insertOne({
+      _id: serviceId, vehicleId: recordId, description: 'Manual', status: 'due',
+      version: new Int32(1), createdAt: at, updatedAt: at,
+    });
+    assert.equal(String((await scoped.collection('serviceRecords').findOne({ _id: serviceId }))._id), String(serviceId));
+    await assertDenied(scoped.collection('serviceRecords').updateOne({ _id: serviceId }, { $set: { description: 'changed' } }));
+    await assertDenied(scoped.collection('serviceRecords').deleteOne({ _id: serviceId }));
+    await assertDenied(scoped.collection('serviceRecords').drop());
     await assert.rejects(scoped.collection('serviceEvents').insertOne({
       serviceRecordId: recordId, sequence: Long.fromNumber(2), actorId: null, occurredAt: at,
       type: 'noteAdded', details: { text: 'not system' },

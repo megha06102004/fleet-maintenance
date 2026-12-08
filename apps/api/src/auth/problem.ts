@@ -16,6 +16,10 @@ const problems = {
   VEHICLE_NOT_FOUND: [404, 'Not Found', 'The vehicle was not found.'],
   REGISTRATION_CONFLICT: [409, 'Conflict', 'That registration is already in use.'],
   ODOMETER_REGRESSION: [409, 'Conflict', 'A new odometer reading cannot be lower than the stored reading.'],
+  INVALID_SERVICE: [400, 'Bad Request', 'Provide a valid vehicle ID and description.'],
+  INVALID_SERVICE_ID: [400, 'Bad Request', 'Provide a valid service record ID.'],
+  INVALID_SERVICE_QUERY: [400, 'Bad Request', 'Provide valid service history parameters.'],
+  SERVICE_NOT_FOUND: [404, 'Not Found', 'The service record was not found.'],
 } as const;
 
 export function problem(response: Response, code: keyof typeof problems) {
