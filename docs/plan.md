@@ -19,8 +19,10 @@ The assignment's roughly 12 hours is a sizing guide, not an elapsed measurement.
 | FM-012: technician assignments | Add a unique technician-record relation, scoped visibility, and version-guarded description edits. | Hermes and Codex verified concurrent retries, stale edit rejection after unassignment, transactional rollback, and both resume regressions. The clean suite passed all 21 MongoDB checks with the authenticated fixture. |
 | FM-013: booking and start | Add manager booking and assigned-technician start as two explicit lifecycle transitions. | Hermes and Codex verified atomic booking, rollback, illegal transitions, and start retry after unassignment. The clean suite passed all 22 MongoDB checks with the authenticated fixture enabled. |
 | FM-014: service completion | Complete assigned work and atomically reset both vehicle service baselines. | Hermes and Codex verified rollback, concurrent completion conflicts, and preservation of newer odometer readings. The clean run passed 22 MongoDB checks with the authenticated fixture. |
-| Search, filters and CSV | Needs stable service shape and viewer scope; verify paging, totals, CSV partial success and export access. | Planned |
-| Due reconciliation, alerts and dashboard | Needs lifecycle and alert policy; test both thresholds, dismissal across cycles, reporting counts and sleeping-host recovery. | Planned |
+| FM-015: due reconciliation | Generate one preventive record per eligible cycle and preserve the effective due time. | Hermes and Codex verified threshold equality, concurrent triggers, startup catch-up, and rollback. All 27 MongoDB checks passed with the authenticated fixture. |
+| FM-016: scoped service-record queries | Verify description search, filter intersections, sort order, pagination, and scoped totals. | Planned |
+| CSV import and export | Verify per-row outcomes and authorized exports. | Planned |
+| Alerts and dashboard | Define grace and dismissal policy; test dismissal across cycles, reporting counts and sleeping-host recovery. | Planned |
 | End-to-end, seed and release | Verify the [ten goals](project-context.md), both demo roles, live URL and submission checklist; human decides publication. | Planned |
 
 ## Actual cuts and deferred work
@@ -48,3 +50,5 @@ FM-012 was estimated at 25–35 minutes. About 13 minutes elapsed across the ini
 FM-013 was estimated at 20–30 minutes. The Hermes run lasted about 10 minutes before it hit the provider limit. Codex verified the staged implementation separately. No time-driven cuts were made.
 
 FM-014 was estimated at 25–35 minutes. About 7 minutes elapsed from Hermes handoff through independent verification.
+
+FM-015 was estimated at 25–35 minutes. About 13 minutes elapsed from the Hermes handoff through independent review, including the authenticated fixture restart.

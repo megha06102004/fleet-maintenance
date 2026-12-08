@@ -118,11 +118,19 @@ FM-014 permits only a currently assigned technician to complete an In Service re
 
 One snapshot transaction checks the assignment, writes the vehicle's internal date and mileage baselines, advances the version-guarded service record, and appends its status event. The vehicle write conflicts with concurrent completions and odometer edits; retries recheck the baselines and current reading. An older service reading never lowers the current odometer. A higher reading appends `service_completion` with the actual completion time as `effectiveAt` and the vehicle write time as `recordedAt`. No backfill, scheduler, or runtime privilege change is included.
 
+## Preventive due reconciliation
+
+FM-015 checks date and mileage inclusively against the service baselines, or against registration time and the initial mileage before the first completion. An older vehicle with no initial reading captures the first observed mileage once (the previous stored value if the first observation is a manual increase). This creates no historical reading. Manual records may coexist with preventive work; a baseline or interval change does not replace an active preventive record. Archives retain their work but do not generate new records; restores rejoin catch-up.
+
+An accepted manual increase appends the reading and reconciles in the same transaction. Catch-up also checks interval edits, restores, completions, and elapsed time after downtime. Both use the same vehicle write fence, database uniqueness constraints, and a null-actor sequence-one `created` event in the same transaction. On any write failure the whole transaction rolls back.
+
+The configured production server checks a page of up to 50 active vehicles at startup and schedules the next page 30 seconds after the current page finishes. Its unreferenced timer does not overlap work and stops on shutdown. Sweeps advance by vehicle ID and wrap; row failures are revisited on the next sweep and page failures on the next tick. Each process has its own cursor; MongoDB prevents duplicate effects. Date discovery can lag a sweep or an outage, but date due time is the actual threshold (elapsed UTC 24-hour days). Mileage uses the earliest qualifying accepted observation since the baseline, or reconciliation's observation time when no such evidence exists. The earlier signal wins. Current intervals are evaluated against available history; this is not a reconstruction of past settings or readings. Stored `dueAt` does not change.
+
 ## Proposed next pieces
 
 Add identity, fleet, servicing, and reporting modules only as their behavior lands. Express will own validation and authorization; the client will never connect directly to MongoDB. The migration and integration suite use the official MongoDB Node.js driver, pinned at 7.10.0 in the API workspace.
 
-MongoDB now persists sessions, vehicles, odometer readings, service timeline events, manual service records, and technician assignments. Automatic due calculation remains proposed. Apply the same authorization scope to details, lists, totals, timelines, and other role-visible projections. Check mileage on accepted writes and make date reconciliation bounded, idempotent, and callable on startup or on demand. Preserve effective due time across downtime; a separately deployed worker is an option only if a sleeping host cannot meet the agreed timing requirement.
+Apply the same authorization scope to details, lists, totals, timelines, and other role-visible projections. A separately deployed worker is an option only if a sleeping host cannot meet the agreed timing requirement.
 
 Atlas Free plus a single Render Free web service is a candidate topology, not a deployment decision. Check runtime compatibility, transaction support, scoped database roles, and wake behavior before provisioning. Report cold-start behavior separately from steady-state performance.
 
@@ -135,4 +143,4 @@ Atlas Free plus a single Render Free web service is a candidate topology, not a 
 
 ## Scope boundaries
 
-FM-014 completes the guarded lifecycle and resets the service baselines, but does not add automated scheduling, a timeline API, frontend work, or deployment. The modular monolith avoids separate services and speculative caching so the core lifecycle and access rules can be proven first. Record stretch features and any cuts separately from deferred work.
+FM-015 adds automatic preventive service records, not grace rules, alerts, a timeline API, frontend work, or deployment. The modular monolith avoids separate services and speculative caching so the core lifecycle and access rules can be proven first. Record stretch features and any cuts separately from deferred work.

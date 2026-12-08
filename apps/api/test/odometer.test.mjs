@@ -50,7 +50,7 @@ test('odometer edits stay monotonic and history rolls back with the vehicle', { 
     const manager = await login('manager');
     const tech = await login('technician');
     const vehicle = {
-      registration: 'ODO 1', make: 'Make', model: 'Model', odometer: 10, intervalDays: 30, intervalDistance: 100,
+      registration: 'ODO 1', make: 'Make', model: 'Model', odometer: 10, intervalDays: 30, intervalDistance: Number.MAX_SAFE_INTEGER - 10,
     };
     const createdResponse = await call('/api/v1/vehicles', { method: 'POST', cookie: manager.cookie, headers: csrf, data: vehicle });
     const created = await createdResponse.json();
@@ -96,6 +96,19 @@ test('odometer edits stay monotonic and history rolls back with the vehicle', { 
     assert.equal((await readings.findOne({ vehicleId: new ObjectId(created.id), source: 'manual' })).value.valueOf(), Number.MAX_SAFE_INTEGER);
     assert.deepEqual(manual.recordedAt, manual.effectiveAt);
     assert.equal(manual.recordedAt.toISOString(), high.updatedAt);
+    const due = await db.collection('serviceRecords').findOne({ vehicleId: new ObjectId(created.id), kind: 'preventive' });
+    assert.ok(due, 'the mounted manual increase reaches mileage equality');
+    assert.deepEqual(due.dueAt, manual.recordedAt);
+    assert.equal(due.cycleKey, 'initial');
+    const audit = await db.collection('serviceEvents').findOne({ serviceRecordId: due._id });
+    assert.equal(audit.type, 'created');
+    assert.equal(audit.actorId, null);
+    const history = await call(`/api/v1/vehicles/${created.id}/service-records`, { cookie: manager.cookie });
+    assert.equal(history.status, 200);
+    const [preventive] = (await history.json()).items;
+    assert.equal(preventive.kind, 'preventive');
+    assert.equal(preventive.cycleKey, due.cycleKey);
+    assert.equal(preventive.dueAt, due.dueAt.toISOString());
 
     const legacyId = new ObjectId();
     await db.collection('vehicles').insertOne({
@@ -113,6 +126,7 @@ test('odometer edits stay monotonic and history rolls back with the vehicle', { 
     });
     assert.equal((await legacyRaise.json()).odometer, 4);
     assert.deepEqual(await readings.distinct('source', { vehicleId: legacyId }), ['manual']);
+    assert.equal((await db.collection('vehicles').findOne({ _id: legacyId })).initialOdometerSnapshot, 3);
 
     const concurrentVehicle = await call('/api/v1/vehicles', {
       method: 'POST', cookie: manager.cookie, headers: csrf,
@@ -139,12 +153,22 @@ test('odometer edits stay monotonic and history rolls back with the vehicle', { 
     });
     const rollbackVehicle = await rollbackResponse.json();
     assert.equal(rollbackResponse.status, 201);
+    const beforeRollback = await db.collection('vehicles').findOne({ _id: new ObjectId(rollbackVehicle.id) });
+    const beforeEvents = await db.collection('serviceEvents').countDocuments();
+    await db.command({ collMod: 'serviceEvents', validator: { $jsonSchema: { required: ['rollbackProbe'] } } });
+    const failedDue = await call(`/api/v1/vehicles/${rollbackVehicle.id}`, {
+      method: 'PATCH', cookie: manager.cookie, headers: csrf, data: { odometer: Number.MAX_SAFE_INTEGER },
+    });
+    assert.equal(failedDue.status, 500);
+    assert.deepEqual(await db.collection('vehicles').findOne({ _id: beforeRollback._id }), beforeRollback);
+    assert.equal(await readings.countDocuments({ vehicleId: beforeRollback._id, source: 'manual' }), 0);
+    assert.equal(await db.collection('serviceRecords').countDocuments({ vehicleId: beforeRollback._id }), 0);
+    assert.equal(await db.collection('serviceEvents').countDocuments(), beforeEvents);
     await db.command({
       collMod: 'odometerReadings',
       validator: { $jsonSchema: { bsonType: 'object', required: ['rollbackProbe'], properties: { rollbackProbe: { bsonType: 'string' } } } },
       validationAction: 'error',
     });
-    const beforeRollback = await db.collection('vehicles').findOne({ _id: new ObjectId(rollbackVehicle.id) });
     const failedPatch = await call(`/api/v1/vehicles/${rollbackVehicle.id}`, {
       method: 'PATCH', cookie: manager.cookie, headers: csrf, data: { odometer: 6, make: 'Must roll back' },
     });

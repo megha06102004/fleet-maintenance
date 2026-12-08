@@ -91,3 +91,9 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** Let an assigned technician complete In Service work, resetting both baselines in the same transaction as the completion and audit event. A completion increases the current odometer only when its reading is higher.
 - **Rejected:** Overwriting the current odometer with the service reading or backfilling baselines on older vehicles.
 - **Why:** Actual completion can precede a newer reading. Retrying against the same vehicle row prevents either baseline from regressing under concurrent completions without discarding newer mileage.
+
+## Decision 16 — Generate one preventive record per cycle
+
+- **Chose:** Use a stable registration-cycle key, the persisted baseline pair for legacy completions, and the completing service record ID for new cycles. Keep an existing active preventive record even if manual work changes the baseline; enforce both cycle uniqueness and one active preventive per vehicle in MongoDB. Manual records remain independent.
+- **Rejected:** Treating every Due record as preventive, deriving all cycle keys from the baseline values, adding a public job trigger, or using reconciliation time for known threshold crossings.
+- **Why:** Equal-valued completions can still be distinct cycles. Same-row transaction writes and unique indexes make catch-up safe across processes; storing effective due time prevents downtime from restarting a future overdue grace clock.

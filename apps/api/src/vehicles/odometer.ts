@@ -1,6 +1,7 @@
 import { Long, ObjectId } from 'mongodb';
 import type { ClientSession, Db, TransactionOptions, WithId } from 'mongodb';
 import type { VehicleDocument } from './model.ts';
+import { reconcileDueInTransaction, withDueTransaction } from '../services/due.ts';
 
 const transaction: TransactionOptions = {
   readConcern: { level: 'snapshot' },
@@ -17,7 +18,7 @@ export interface OdometerReading {
   source: 'initial' | 'manual' | 'service_completion';
 }
 
-type Metadata = Partial<Omit<VehicleDocument, 'odometer' | 'archivedAt' | 'createdAt' | 'updatedAt'>>;
+type Metadata = Partial<Pick<VehicleDocument, 'registrationNormalized' | 'make' | 'model' | 'intervalDays' | 'intervalDistance'>>;
 export type OdometerPatch =
   | { kind: 'increased' | 'equal'; vehicle: WithId<VehicleDocument> }
   | { kind: 'lower' | 'missing' };
@@ -48,6 +49,7 @@ export async function resetServiceBaselines(db: Db, session: ClientSession, inpu
   actorId: ObjectId;
   completedAt: Date;
   completedOdometer: Long;
+  serviceRecordId: ObjectId;
 }) {
   if (!session.inTransaction()) throw new TypeError('Baseline reset requires an active transaction');
   const vehicles = db.collection<VehicleDocument>('vehicles');
@@ -59,7 +61,7 @@ export async function resetServiceBaselines(db: Db, session: ClientSession, inpu
   }
   // Writing the same row as manual increments and other completions makes a stale snapshot retry.
   const updated = await vehicles.findOneAndUpdate({ _id: input.vehicleId }, {
-    $set: { baselineAt: input.completedAt, baselineOdometer: input.completedOdometer },
+    $set: { baselineAt: input.completedAt, baselineOdometer: input.completedOdometer, baselineServiceRecordId: input.serviceRecordId },
     $max: { odometer: input.completedOdometer },
     $currentDate: { updatedAt: true },
   }, { returnDocument: 'after', session });
@@ -82,18 +84,21 @@ export async function applyOdometerPatch(db: Db, input: {
   const vehicles = db.collection<VehicleDocument>('vehicles');
   const readings = db.collection<OdometerReading>('odometerReadings');
   const proposed = Long.fromNumber(input.reading);
-  return inTransaction(db, async (session) => {
-    const increased = await vehicles.findOneAndUpdate(
+  return withDueTransaction(db, async (session) => {
+    const previous = await vehicles.findOneAndUpdate(
       { _id: input.vehicleId, odometer: { $lt: proposed } },
       { $set: { ...input.metadata, odometer: proposed }, $currentDate: { updatedAt: true } },
-      { returnDocument: 'after', session },
+      { returnDocument: 'before', session },
     );
-    if (increased) {
+    if (previous) {
+      const increased = await vehicles.findOne({ _id: input.vehicleId }, { session });
+      if (!increased) throw new Error('Increased vehicle could not be read');
       const at = increased.updatedAt;
       await readings.insertOne({
         vehicleId: input.vehicleId, value: proposed, actorId: input.actorId,
         recordedAt: at, effectiveAt: at, source: 'manual',
       }, { session });
+      await reconcileDueInTransaction(db, session, increased, at, previous.odometer);
       return { kind: 'increased', vehicle: increased };
     }
     const current = await vehicles.findOne({ _id: input.vehicleId }, { session });

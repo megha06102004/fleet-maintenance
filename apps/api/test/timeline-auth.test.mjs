@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 import { Int32, Long, MongoClient, MongoServerError, ObjectId } from 'mongodb';
 import { runtimeRoleDefinition, runtimeRoleName } from '../src/db/runtime-role.ts';
 import { appendServiceEvent, readServiceEvents } from '../src/timeline/events.ts';
+import { reconcileDueBatch } from '../src/services/due-worker.ts';
 
 const exec = promisify(execFile);
 const grants = {
@@ -75,7 +76,7 @@ test('authenticated runtime principal can append timeline events but not edit th
     const scoped = runtime.db(name);
     const actorId = new ObjectId();
     const recordId = new ObjectId();
-    const at = new Date('2026-12-08T00:00:00.000Z');
+    const at = new Date('2025-01-01T00:00:00.000Z');
     await scoped.collection('users').findOne({ _id: actorId });
     await assertDenied(scoped.collection('users').insertOne({ emailNormalized: 'a@example.test', passwordHash: 'x', role: 'manager' }));
     const sessionDoc = { tokenHash: 'ab'.repeat(32), userId: actorId, expiresAt: new Date(Date.now() + 60000) };
@@ -95,6 +96,10 @@ test('authenticated runtime principal can append timeline events but not edit th
       vehicleId, value: Long.fromNumber(1), actorId, recordedAt: at, effectiveAt: at, source: 'initial',
     });
     await assertDenied(scoped.collection('odometerReadings').updateOne({ vehicleId }, { $set: { source: 'manual' } }));
+    assert.deepEqual(await reconcileDueBatch(scoped), { after: undefined, failed: 0 });
+    const preventive = await scoped.collection('serviceRecords').findOne({ vehicleId, kind: 'preventive' });
+    assert.equal(preventive?.cycleKey, 'initial');
+    assert.equal((await scoped.collection('serviceEvents').findOne({ serviceRecordId: preventive._id })).actorId, null);
     const active = runtime.startSession();
     try {
       await active.withTransaction(() => appendServiceEvent(scoped, active, {

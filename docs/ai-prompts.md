@@ -303,3 +303,19 @@ I forced the status-event insert to fail and verified that the service record, b
 ### What I corrected and how
 
 The first mounted test received two 404 responses because the completion route had not been wired. Once Hermes added the route and tested it with the assigned technician, the same-record race returned one 200 and one 409. I repeated that race through the built API.
+
+## FM-015 — Idempotent due reconciliation
+
+### Prompt
+
+> Implement idempotent due-service reconciliation with a unique cycle key and transactional audit per /home/radical/.local/state/fleet-maintenance/FM-015-context.md. Verify threshold equality, catch-up, and concurrent triggers on MongoDB, then commit locally.
+
+### What I got
+
+Hermes implemented automatic preventive service records and verified all 27 MongoDB checks. I repeated the locked install, lint, typecheck, build, four smoke checks, and all 27 MongoDB checks from a clean Git snapshot with the authenticated fixture enabled. I validated the OpenAPI document and verified that existing endpoint definitions were preserved. Graphify indexed the reconciler and the catch-up worker.
+
+Through the built API with the restricted runtime role, I verified exact mileage equality, coexistence with manually created work, and a new cycle after completion. I forced the system audit insert to fail and verified that the reading, vehicle update, and Due record all rolled back. Five simultaneous date checks produced one record. The production process caught up on startup and preserved the original due time. An archived vehicle produced no record until restore.
+
+### What I corrected and how
+
+The first mounted test reached the mileage threshold before Hermes had wired the reconciliation call. I repeated the request after Hermes added that call and verified the Due record and its sequence-one system event. The authenticated local fixture also stopped during the full suite. I restarted it and reran verification. Hermes's CLI run ended after implementation checks, so I recorded the independent evidence and committed the verified tree locally.

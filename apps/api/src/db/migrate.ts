@@ -1,6 +1,7 @@
 import { Long, MongoClient, MongoServerError } from 'mongodb';
 import type { CreateCollectionOptions, Db } from 'mongodb';
 import { isDatabaseName } from './target.ts';
+import { activeIndex, activePreventive, cycleIndex } from '../services/due.ts';
 
 const migrations = [
   { id: '001-users', apply: ensureUsers },
@@ -88,8 +89,12 @@ async function ensureVehicles(db: Db) {
   await ensureCollection(db, 'vehicles', {
     validator: { $jsonSchema: {
       bsonType: 'object', required: Object.keys(properties),
-      properties: { ...properties, baselineAt: { bsonType: 'date' }, baselineOdometer: properties.odometer },
-      dependencies: { baselineAt: ['baselineOdometer'], baselineOdometer: ['baselineAt'] },
+      properties: {
+        ...properties, baselineAt: { bsonType: 'date' }, baselineOdometer: properties.odometer,
+        baselineServiceRecordId: { bsonType: 'objectId' }, initialOdometerSnapshot: properties.odometer,
+        dueWriteFence: { bsonType: 'objectId' },
+      },
+      dependencies: { baselineAt: ['baselineOdometer'], baselineOdometer: ['baselineAt'], baselineServiceRecordId: ['baselineAt'] },
     } },
     validationLevel: 'strict',
     validationAction: 'error',
@@ -207,16 +212,21 @@ async function ensureServiceRecords(db: Db) {
       properties: {
         ...properties, scheduledAt: { bsonType: 'date' }, completedAt: { bsonType: 'date' },
         completedOdometer: { bsonType: 'long', minimum: 0, maximum: Long.fromNumber(Number.MAX_SAFE_INTEGER) },
+        kind: { enum: ['preventive'] }, cycleKey: { bsonType: 'string', minLength: 1, maxLength: 64 }, dueAt: { bsonType: 'date' },
       },
-      dependencies: { completedAt: ['completedOdometer'], completedOdometer: ['completedAt'] },
+      dependencies: {
+        completedAt: ['completedOdometer'], completedOdometer: ['completedAt'],
+        kind: ['cycleKey', 'dueAt'], cycleKey: ['kind'], dueAt: ['kind'],
+      },
     } },
     validationLevel: 'strict',
     validationAction: 'error',
   });
-  await db.collection('serviceRecords').createIndex(
-    { vehicleId: 1, _id: -1 },
-    { name: 'serviceRecords_vehicleId_id' },
-  );
+  await db.collection('serviceRecords').createIndexes([
+    { key: { vehicleId: 1, _id: -1 }, name: 'serviceRecords_vehicleId_id' },
+    { key: { vehicleId: 1, cycleKey: 1 }, name: cycleIndex, unique: true, partialFilterExpression: { kind: 'preventive' } },
+    { key: { vehicleId: 1 }, name: activeIndex, unique: true, partialFilterExpression: activePreventive },
+  ]);
 }
 
 async function ensureAssignments(db: Db) {

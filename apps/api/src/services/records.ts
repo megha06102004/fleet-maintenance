@@ -9,7 +9,7 @@ export const serviceTransaction: TransactionOptions = {
   readPreference: 'primary',
 };
 
-export interface ServiceRecordDocument {
+export type ServiceRecordDocument = {
   vehicleId: ObjectId;
   description: string;
   status: ServiceStatus;
@@ -19,7 +19,7 @@ export interface ServiceRecordDocument {
   version: Int32 | number;
   createdAt: Date;
   updatedAt: Date;
-}
+} & ({ kind?: never; cycleKey?: never; dueAt?: never } | { kind: 'preventive'; cycleKey: string; dueAt: Date });
 
 export async function createManualServiceRecord(db: Db, input: {
   recordId: ObjectId;
@@ -90,6 +90,7 @@ export function publicServiceRecord(row: WithId<ServiceRecordDocument>) {
     vehicleId: row.vehicleId.toHexString(),
     description: row.description,
     status: row.status,
+    ...(row.kind === 'preventive' ? { kind: row.kind, cycleKey: row.cycleKey, dueAt: row.dueAt.toISOString() } : {}),
     ...(row.scheduledAt ? { scheduledAt: row.scheduledAt.toISOString() } : {}),
     ...(row.completedAt ? { completedAt: row.completedAt.toISOString() } : {}),
     ...(row.completedOdometer !== undefined ? {

@@ -43,7 +43,7 @@ export function transitionServiceRecord(db: Db, input: Transition) {
       if (input.completedAt.getTime() > Date.now()) return { problem: 'COMPLETION_IN_FUTURE' as const };
       completionFields = { completedAt: input.completedAt, completedOdometer: Long.fromNumber(input.completedOdometer) };
       const failure = await resetServiceBaselines(db, active, {
-        vehicleId: record.vehicleId, actorId: input.actorId, ...completionFields,
+        vehicleId: record.vehicleId, actorId: input.actorId, serviceRecordId: record._id, ...completionFields,
       });
       if (failure) return { problem: failure };
     }

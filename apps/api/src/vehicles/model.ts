@@ -43,6 +43,9 @@ export interface VehicleDocument {
   odometer: Long | number;
   baselineAt?: Date;
   baselineOdometer?: Long | number;
+  baselineServiceRecordId?: ObjectId;
+  initialOdometerSnapshot?: Long | number;
+  dueWriteFence?: ObjectId;
   intervalDays: Int32 | number;
   intervalDistance: Long | number;
   archivedAt: Date | null;
