@@ -2,6 +2,8 @@ import { randomBytes } from 'node:crypto';
 import express from 'express';
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { z } from 'zod';
+import { jsonInputError, parseJson, requireJson } from '../http-json.ts';
+import { requireSameOrigin } from './csrf.ts';
 import { withPrincipal } from './guard.ts';
 import { verifyPassword } from './password.ts';
 import { digestSessionToken, hashSessionCookie, principalFromUser, publicIdentity, sessionCookieName } from './principal.ts';
@@ -20,15 +22,6 @@ const noStore: RequestHandler = (_request, response, next) => {
   next();
 };
 const unavailable: RequestHandler = (_request, response) => problem(response, 'AUTH_UNAVAILABLE');
-const requireJson: RequestHandler = (request, response, next) => {
-  const jsonType = /^application\/json(?:\s*;\s*charset\s*=\s*(?:utf-8|"utf-8"))?$/i;
-  if (!jsonType.test(request.get('Content-Type')?.trim() ?? '')) {
-    problem(response, 'UNSUPPORTED_MEDIA_TYPE');
-    return;
-  }
-  next();
-};
-
 export function createAuthRouter(deps?: AuthDependencies) {
   const router = express.Router({ caseSensitive: true });
   router.get('/session', withPrincipal(deps, (principal, _request, response) => {
@@ -44,17 +37,8 @@ export function createAuthRouter(deps?: AuthDependencies) {
   const users = db.collection<{ emailNormalized: string; role: unknown; passwordHash: unknown }>('users');
   const sessions = db.collection<Session>('sessions');
   const cookie = { httpOnly: true, sameSite: 'lax', path: '/', secure } as const;
-  const csrf: RequestHandler = (request, response, next) => {
-    const suppliedOrigin = request.get('Origin');
-    if (request.get('X-Fleet-Request') !== '1' || (suppliedOrigin !== undefined && suppliedOrigin !== origin)) {
-      problem(response, 'CSRF_REJECTED');
-      return;
-    }
-    next();
-  };
-  const json = express.json({ limit: 4096, inflate: false, defaultCharset: 'utf-8' });
-
-  router.post('/login', noStore, csrf, requireJson, json, async (request, response) => {
+  const csrf = requireSameOrigin(origin);
+  router.post('/login', noStore, csrf, requireJson, parseJson, async (request, response) => {
     const parsed = loginBody.safeParse(request.body);
     if (!parsed.success) return problem(response, 'INVALID_INPUT');
     const { email, password } = parsed.data;
@@ -79,15 +63,8 @@ export function createAuthRouter(deps?: AuthDependencies) {
 
   const errors: ErrorRequestHandler = (error: unknown, _request, response, next) => {
     if (response.headersSent) return next(error);
-    if (error && typeof error === 'object' && 'type' in error) {
-      if (error.type === 'entity.too.large') return problem(response, 'BODY_TOO_LARGE');
-      if (error.type === 'encoding.unsupported' || error.type === 'charset.unsupported') {
-        return problem(response, 'UNSUPPORTED_MEDIA_TYPE');
-      }
-      if (error.type === 'entity.parse.failed' || error.type === 'request.size.invalid' || error.type === 'request.aborted') {
-        return problem(response, 'INVALID_INPUT');
-      }
-    }
+    const jsonError = jsonInputError(error);
+    if (jsonError) return problem(response, jsonError === 'INVALID_JSON' ? 'INVALID_INPUT' : jsonError);
     response.set('Cache-Control', 'no-store');
     problem(response, 'INTERNAL_ERROR');
   };

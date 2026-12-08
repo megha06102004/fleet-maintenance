@@ -1,10 +1,11 @@
-import { MongoClient, MongoServerError } from 'mongodb';
+import { Long, MongoClient, MongoServerError } from 'mongodb';
 import type { CreateCollectionOptions, Db } from 'mongodb';
 import { isDatabaseName } from './target.ts';
 
 const migrations = [
   { id: '001-users', apply: ensureUsers },
   { id: '002-sessions', apply: ensureSessions },
+  { id: '003-vehicles', apply: ensureVehicles },
 ];
 
 async function ensureCollection(db: Db, name: string, validation: CreateCollectionOptions) {
@@ -63,6 +64,31 @@ async function ensureSessions(db: Db) {
     { key: { tokenHash: 1 }, name: 'sessions_tokenHash_unique', unique: true },
     { key: { expiresAt: 1 }, name: 'sessions_expiresAt_ttl', expireAfterSeconds: 0 },
     { key: { userId: 1 }, name: 'sessions_userId' },
+  ]);
+}
+
+async function ensureVehicles(db: Db) {
+  const safeMax = Long.fromNumber(Number.MAX_SAFE_INTEGER);
+  const properties = {
+    _id: { bsonType: 'objectId' },
+    registrationNormalized: { bsonType: 'string', minLength: 1, maxLength: 32, pattern: '^[A-Z0-9]+([ -][A-Z0-9]+)*\\z' },
+    make: { bsonType: 'string', minLength: 1, maxLength: 80 },
+    model: { bsonType: 'string', minLength: 1, maxLength: 80 },
+    odometer: { bsonType: 'long', minimum: 0, maximum: safeMax },
+    intervalDays: { bsonType: 'int', minimum: 1, maximum: 36500 },
+    intervalDistance: { bsonType: 'long', minimum: 1, maximum: safeMax },
+    archivedAt: { bsonType: ['null', 'date'] },
+    createdAt: { bsonType: 'date' },
+    updatedAt: { bsonType: 'date' },
+  };
+  await ensureCollection(db, 'vehicles', {
+    validator: { $jsonSchema: { bsonType: 'object', required: Object.keys(properties), properties } },
+    validationLevel: 'strict',
+    validationAction: 'error',
+  });
+  await db.collection('vehicles').createIndexes([
+    { key: { registrationNormalized: 1 }, name: 'vehicles_registrationNormalized_unique', unique: true },
+    { key: { archivedAt: 1, _id: 1 }, name: 'vehicles_archivedAt_id' },
   ]);
 }
 

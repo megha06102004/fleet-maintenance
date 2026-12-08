@@ -166,8 +166,32 @@ Hermes extracted the session guard and added explicit manager capabilities and t
 
 I saw the first filter helper return a query for a denied scope and treat a missing record ID as a list lookup. I asked Hermes to separate the two predicates and require BSON IDs. I reran the checks with denied and malformed scopes, a missing record ID, and a string-valued record ID. Each invalid input was rejected before a filter was returned.
 
+## FM-008 — Manager vehicle lifecycle
+
+### Prompt
+
+> Implement manager-only vehicle endpoints with soft deletion and a unique normalized registration per /home/radical/.local/state/fleet-maintenance/FM-008-context.md. Verify archive visibility, idempotent restore, and authorization on MongoDB, then commit locally.
+
+### What I got
+
+Hermes added manager-only vehicle create, list, detail, edit, archive, and restore routes. I reran the locked install, lint, typecheck, build, four HTTP smoke checks, and all thirteen MongoDB tests from a clean Git snapshot. I validated the new OpenAPI routes and confirmed the existing path definitions and reusable schemas stayed unchanged. My separate test on the built API verified manager and technician permissions, cursor pagination, BSON numeric types at the largest safe JSON integer, and exactly one winner for concurrent creates with the same normalized registration. I verified that archive hid the vehicle from the default list, kept its registration reserved, and preserved a linked fixture record. Repeated archive and restore requests returned the same timestamps.
+
 ## FM-005 — Hosted CI follow-up
+
+### Prompt
 
 > Fix hosted CI's MongoDB kernel incompatibility by repinning the replica-set fixture to 8.0.38 per /home/radical/.local/state/fleet-maintenance/FM-005-hosted-fix-context.md. Commit the isolated CI repair before resuming FM-008.
 
-This prompt arrived after FM-008 started. Codex reported that hosted run `47994084888` passed the pre-database checks and cleanup but MongoDB 8.0.34 exited with `SERVER-121912`. In a separate worktree, Hermes verified the published official 8.0.38 Linux amd64 image tag, updated the Compose pin and all three test assertions, and left the workflow and safety checks unchanged. Compose config, `npm ci`, lint, typecheck, and all eleven MongoDB suite results passed locally on the native 8.0.38 writable `rs0` primary at `127.0.0.1:37118`. Hosted confirmation remains pending.
+### What I corrected and how
+
+After I pushed the earlier increments, GitHub Actions run `47994084888` passed install, lint, typecheck, and HTTP smoke, then MongoDB 8.0.34 exited with `SERVER-121912`. I checked the MongoDB release notes and the official image tag. Hermes updated the Compose pin and test expectations to 8.0.38 in a separate worktree. I verified the Compose configuration and writable native replica set, pushed `2b38f46`, and watched hosted run `47994877271` pass MongoDB startup, integration tests, and volume cleanup. [Passing CI run](https://github.com/megha06102004/fleet-maintenance/actions/runs/47994877271)
+
+## FM-008 — Integration follow-up
+
+### Prompt
+
+> Integrate FM-008 onto the green CI repair 2b38f46, align the vehicle test to MongoDB 8.0.38 on port 37118, and rerun the clean suite. Preserve both commits and record this prompt in dispatch order.
+
+### What I corrected and how
+
+The vehicle work started on the earlier fixture, so I asked Hermes to replay it over the CI repair and rerun the suite on MongoDB 8.0.38. Hermes preserved both prompt entries when their documentation edits overlapped and kept the vehicle change in its own commit. I checked that the vehicle commit is based on the green CI revision and that Graphify indexed the vehicle modules. I recorded the odometer edit and service-history endpoint work in their later milestones.

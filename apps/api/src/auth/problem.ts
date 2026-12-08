@@ -9,6 +9,12 @@ const problems = {
   UNSUPPORTED_MEDIA_TYPE: [415, 'Unsupported Media Type', 'Send an uncompressed application/json body in UTF-8.'],
   AUTH_UNAVAILABLE: [503, 'Service Unavailable', 'Authentication is temporarily unavailable.'],
   INTERNAL_ERROR: [500, 'Internal Server Error', 'The request could not be completed.'],
+  FORBIDDEN: [403, 'Forbidden', 'The caller does not have permission for this operation.'],
+  INVALID_VEHICLE: [400, 'Bad Request', 'Provide valid vehicle fields.'],
+  INVALID_VEHICLE_ID: [400, 'Bad Request', 'Provide a valid vehicle ID.'],
+  INVALID_QUERY: [400, 'Bad Request', 'Provide valid vehicle list parameters.'],
+  VEHICLE_NOT_FOUND: [404, 'Not Found', 'The vehicle was not found.'],
+  REGISTRATION_CONFLICT: [409, 'Conflict', 'That registration is already in use.'],
 } as const;
 
 export function problem(response: Response, code: keyof typeof problems) {

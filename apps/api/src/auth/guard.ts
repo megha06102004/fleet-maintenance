@@ -1,10 +1,10 @@
-import type { Request, RequestHandler, Response } from 'express';
+import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { resolveSessionPrincipal } from './principal.ts';
 import type { Principal } from './principal.ts';
 import { problem } from './problem.ts';
 import type { AuthDependencies } from './runtime.ts';
 
-type PrincipalHandler = (principal: Principal, request: Request, response: Response) => void | Promise<void>;
+type PrincipalHandler = (principal: Principal, request: Request, response: Response, next: NextFunction) => void | Promise<void>;
 
 export function withPrincipal(deps: AuthDependencies | undefined, handle: PrincipalHandler): RequestHandler {
   return async (request, response, next) => {
@@ -13,7 +13,7 @@ export function withPrincipal(deps: AuthDependencies | undefined, handle: Princi
     try {
       const principal = await resolveSessionPrincipal(deps.db, request.get('Cookie'));
       if (!principal) return problem(response, 'INVALID_SESSION');
-      await handle(principal, request, response);
+      await handle(principal, request, response, next);
     } catch (error) {
       if (response.headersSent) return next(error);
       problem(response, 'INTERNAL_ERROR');

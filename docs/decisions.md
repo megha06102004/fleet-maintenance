@@ -49,3 +49,9 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** Resolve the current principal from the session, list confirmed capabilities, and bind assigned service access to the technician's BSON ID. Keep separate list and exact-record assignment predicates.
 - **Rejected:** Implicit manager wildcard, technician access from role alone, and treating an omitted record ID or scope as permission to broaden a lookup.
 - **Why:** Direct reads and list totals must share the same visibility boundary. With normalized assignments, future writes must also coordinate with assignment edits on the same versioned service record; an isolated snapshot read cannot prevent a concurrent unassignment.
+
+## Decision 9 — Archive vehicles without releasing their registration
+
+- **Chose:** Store a nullable archive timestamp and enforce canonical registration uniqueness across all vehicles. Hide archived rows in the default list; keep them readable and editable by manager ID lookup.
+- **Rejected:** Hard deletion or a partial unique index that allows another vehicle to reuse an archived registration.
+- **Why:** The vehicle ID and its references stay intact. Restore cannot conflict with a registration reused while archived, and retries already in the requested state do not rewrite timestamps.
