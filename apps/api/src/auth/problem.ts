@@ -22,6 +22,11 @@ const problems = {
   SERVICE_NOT_FOUND: [404, 'Not Found', 'The service record was not found.'],
   INVALID_TECHNICIAN_ID: [400, 'Bad Request', 'Provide a valid technician ID.'],
   TECHNICIAN_NOT_FOUND: [404, 'Not Found', 'The technician was not found.'],
+  INVALID_BOOKING: [400, 'Bad Request', 'Provide a scheduled UTC instant and a valid technician ID.'],
+  INVALID_START: [400, 'Bad Request', 'Start does not accept a request body.'],
+  BOOKING_STATE_CONFLICT: [409, 'Conflict', 'Only a Due service record may be booked.'],
+  START_STATE_CONFLICT: [409, 'Conflict', 'Only a Booked service record may be started.'],
+  START_SCHEDULE_REQUIRED: [409, 'Conflict', 'A Booked service record must have a valid schedule before it can be started.'],
 } as const;
 
 export function problem(response: Response, code: keyof typeof problems) {

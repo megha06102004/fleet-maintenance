@@ -104,13 +104,19 @@ FM-011 adds manager `POST /api/v1/service-records` and `GET /api/v1/service-reco
 
 FM-012 lets managers add or remove one technician with bodyless, same-origin PUT or DELETE and page the roster by descending technician ID. DELETE returns `SERVICE_NOT_FOUND` for a missing record and 204 for an absent pair on a real record. Repeat requests that leave the same state do not change the record or timeline. Manager list and detail cover all records; technician list and detail cover current assignments only. Technician pagination starts with the indexed assignment order and limits after the server-side join, so dangling assignments cannot consume a page slot. Vehicle history and the assignment roster remain manager-only.
 
-Assignment mutations and technician description edits write the same version-guarded record in a majority-acknowledged transaction. A write conflict triggers a driver retry that rechecks membership. The database update supplies `updatedAt`; an assignment append uses that same value for its event time and, on add, `assignedAt`. An assignment event uses the resulting version as its sequence. Descriptions produce no timeline event, so sequence gaps are valid. No lifecycle transitions are exposed.
+Assignment mutations and technician description edits write the same version-guarded record in a majority-acknowledged transaction. A write conflict triggers a driver retry that rechecks membership. The database update supplies `updatedAt`; an assignment append uses that same value for its event time and, on add, `assignedAt`. An assignment event uses the resulting version as its sequence. Descriptions produce no timeline event, so sequence gaps are valid.
+
+## Booking and start
+
+FM-013 exposes only two lifecycle actions: a manager books Due → Booked with a valid UTC schedule and a current technician, and a currently assigned technician starts Booked → In Service. Managers cannot start records. Start is bodyless and requires a persisted schedule. Invalid states return action-specific 409 problems; unassigned technicians receive the same 404 as for a missing record. Removing the last assignment leaves a record Booked until a manager reassigns it; broader rules for removing technicians from active work remain open.
+
+The state machine predicates on both status and version. Booking preserves existing assignments and adds the selected technician only if absent. A new assignment and its event take the next version, followed by the status event; both share the database update timestamp and commit with the schedule and record. Starting shares the same version fence as unassignment, so a transient conflict retries against current membership. The runtime grants are unchanged. Completion, baselines, and automatic scheduling remain out of scope.
 
 ## Proposed next pieces
 
 Add identity, fleet, servicing, and reporting modules only as their behavior lands. Express will own validation and authorization; the client will never connect directly to MongoDB. The migration and integration suite use the official MongoDB Node.js driver, pinned at 7.10.0 in the API workspace.
 
-MongoDB now persists sessions, vehicles, odometer readings, service timeline events, manual service records, and technician assignments. Lifecycle transitions remain proposed. Apply the same authorization scope to details, lists, totals, timelines, and other role-visible projections. Check mileage on accepted writes and make date reconciliation bounded, idempotent, and callable on startup or on demand. Preserve effective due time across downtime; a separately deployed worker is an option only if a sleeping host cannot meet the agreed timing requirement.
+MongoDB now persists sessions, vehicles, odometer readings, service timeline events, manual service records, and technician assignments. Completion and other lifecycle transitions remain proposed. Apply the same authorization scope to details, lists, totals, timelines, and other role-visible projections. Check mileage on accepted writes and make date reconciliation bounded, idempotent, and callable on startup or on demand. Preserve effective due time across downtime; a separately deployed worker is an option only if a sleeping host cannot meet the agreed timing requirement.
 
 Atlas Free plus a single Render Free web service is a candidate topology, not a deployment decision. Check runtime compatibility, transaction support, scoped database roles, and wake behavior before provisioning. Report cold-start behavior separately from steady-state performance.
 
@@ -123,4 +129,4 @@ Atlas Free plus a single Render Free web service is a candidate topology, not a 
 
 ## Scope boundaries
 
-FM-012 adds technician assignments and scoped service reads and description edits, but does not add account registration, demo seeding, frontend work, a timeline API, CSV import, lifecycle transitions, or deployment. The modular monolith avoids separate services and speculative caching so the core lifecycle and access rules can be proven first. Record stretch features and any cuts separately from deferred work.
+FM-013 adds guarded booking and start, but does not add completion, baseline resets, automated scheduling, a timeline API, frontend work, or deployment. The modular monolith avoids separate services and speculative caching so the core lifecycle and access rules can be proven first. Record stretch features and any cuts separately from deferred work.

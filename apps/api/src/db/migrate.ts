@@ -198,7 +198,10 @@ async function ensureServiceRecords(db: Db) {
     updatedAt: { bsonType: 'date' },
   };
   await ensureCollection(db, 'serviceRecords', {
-    validator: { $jsonSchema: { bsonType: 'object', additionalProperties: false, required: Object.keys(properties), properties } },
+    validator: { $jsonSchema: {
+      bsonType: 'object', additionalProperties: false, required: Object.keys(properties),
+      properties: { ...properties, scheduledAt: { bsonType: 'date' } },
+    } },
     validationLevel: 'strict',
     validationAction: 'error',
   });

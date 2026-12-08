@@ -8,11 +8,12 @@ import type { AuthDependencies } from '../auth/runtime.ts';
 import { allows, serviceScope } from '../authz/policy.ts';
 import { jsonInputError, parseJson, requireJson } from '../http-json.ts';
 import { assignTechnician, editAssignedDescription, listAssignments, listScopedServiceRecords, publicAssignment, readVisibleServiceRecord, unassignTechnician } from './assignments.ts';
-import { createServiceRecord, editServiceDescription, historyOptions, parseServiceRecordId } from './model.ts';
+import { transitionServiceRecord } from './lifecycle.ts';
+import { bookingInput, createServiceRecord, editServiceDescription, historyOptions, parseServiceRecordId } from './model.ts';
 import { createManualServiceRecord, listVehicleServiceRecords, publicServiceRecord } from './records.ts';
 
 function serviceErrors(
-  invalidBody: 'INVALID_SERVICE' | 'INVALID_SERVICE_QUERY',
+  invalidBody: 'INVALID_SERVICE' | 'INVALID_SERVICE_QUERY' | 'INVALID_BOOKING',
   invalidPath: 'INVALID_SERVICE_ID' | 'INVALID_VEHICLE_ID',
 ): ErrorRequestHandler {
   return (error: unknown, _request, response, next) => {
@@ -123,6 +124,38 @@ export function createServiceRecordsRouter(deps?: AuthDependencies) {
       description: input.data.description,
     });
     if (result?.kind !== 'edited') return problem(response, 'SERVICE_NOT_FOUND');
+    response.json(publicServiceRecord(result.record));
+  });
+  const csrf = requireSameOrigin(deps?.origin ?? '');
+  router.post('/:id/book', withPrincipal(deps, (principal, _req, res, next) => {
+    if (!allows(principal, 'service:book')) return problem(res, 'FORBIDDEN');
+    next();
+  }), csrf, requireJson, parseJson, async (request: Request, response: Response) => {
+    const id = parseServiceRecordId(request.params.id);
+    if (!id) return problem(response, 'INVALID_SERVICE_ID');
+    const input = bookingInput.safeParse(request.body);
+    if (!input.success) return problem(response, 'INVALID_BOOKING');
+    if (!deps) throw new Error('Service storage is unavailable');
+    const result = await transitionServiceRecord(deps.db, {
+      action: 'book', serviceRecordId: id, actorId: authenticatedPrincipal(response).id, ...input.data,
+    });
+    if (result.problem) return problem(response, result.problem);
+    response.json(publicServiceRecord(result.record));
+  }, serviceErrors('INVALID_BOOKING', 'INVALID_SERVICE_ID'));
+  router.post('/:id/start', withPrincipal(deps, (principal, _req, res, next) => {
+    if (serviceScope(principal, 'service:start').kind !== 'assigned') return problem(res, 'FORBIDDEN');
+    next();
+  }), csrf, async (request, response) => {
+    const id = parseServiceRecordId(request.params.id);
+    if (!id) return problem(response, 'INVALID_SERVICE_ID');
+    if (request.get('Transfer-Encoding') || (request.get('Content-Length') ?? '0') !== '0') {
+      return problem(response, 'INVALID_START');
+    }
+    if (!deps) throw new Error('Service storage is unavailable');
+    const result = await transitionServiceRecord(deps.db, {
+      action: 'start', serviceRecordId: id, actorId: authenticatedPrincipal(response).id,
+    });
+    if (result.problem) return problem(response, result.problem);
     response.json(publicServiceRecord(result.record));
   });
   router.use(serviceErrors('INVALID_SERVICE', 'INVALID_SERVICE_ID'));

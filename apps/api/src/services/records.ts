@@ -1,8 +1,9 @@
 import { Int32, ObjectId } from 'mongodb';
 import type { ClientSession, Db, TransactionOptions, WithId } from 'mongodb';
 import { appendServiceEvent } from '../timeline/events.ts';
+import type { ServiceStatus } from '../timeline/events.ts';
 
-const transaction: TransactionOptions = {
+export const serviceTransaction: TransactionOptions = {
   readConcern: { level: 'snapshot' },
   writeConcern: { w: 'majority' },
   readPreference: 'primary',
@@ -11,7 +12,8 @@ const transaction: TransactionOptions = {
 export interface ServiceRecordDocument {
   vehicleId: ObjectId;
   description: string;
-  status: 'due';
+  status: ServiceStatus;
+  scheduledAt?: Date;
   version: Int32 | number;
   createdAt: Date;
   updatedAt: Date;
@@ -46,7 +48,7 @@ export async function createManualServiceRecord(db: Db, input: {
       details: {},
     });
     return { kind: 'created' as const, record: { _id: input.recordId, ...document } };
-  }, transaction));
+  }, serviceTransaction));
 }
 
 export async function listVehicleServiceRecords(db: Db, vehicleId: ObjectId, options: { after?: ObjectId; limit: number }) {
@@ -58,12 +60,35 @@ export async function listVehicleServiceRecords(db: Db, vehicleId: ObjectId, opt
   return rows;
 }
 
+export function versionNumber(value: Int32 | number) {
+  return value instanceof Int32 ? value.valueOf() : value;
+}
+
+export async function advanceRecord(
+  db: Db,
+  session: ClientSession,
+  id: ObjectId,
+  version: Int32 | number,
+  changes?: Partial<Pick<ServiceRecordDocument, 'description' | 'status' | 'scheduledAt'>>,
+  transition?: { from: ServiceStatus; steps: 1 | 2 },
+) {
+  // Assignments, description edits and transitions all write the same version fence.
+  const updated = await db.collection<ServiceRecordDocument>('serviceRecords').findOneAndUpdate(
+    { _id: id, version, ...(transition ? { status: transition.from } : {}) },
+    { ...(changes ? { $set: changes } : {}), $currentDate: { updatedAt: true }, $inc: { version: new Int32(transition?.steps ?? 1) } },
+    { returnDocument: 'after', session },
+  );
+  if (!updated) throw new Error('Service record write fence did not match');
+  return updated;
+}
+
 export function publicServiceRecord(row: WithId<ServiceRecordDocument>) {
   return {
     id: row._id.toHexString(),
     vehicleId: row.vehicleId.toHexString(),
     description: row.description,
     status: row.status,
+    ...(row.scheduledAt ? { scheduledAt: row.scheduledAt.toISOString() } : {}),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

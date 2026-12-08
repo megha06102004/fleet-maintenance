@@ -1,14 +1,8 @@
-import { Int32, ObjectId } from 'mongodb';
-import type { ClientSession, Db, TransactionOptions, WithId } from 'mongodb';
+import type { ClientSession, Db, ObjectId, WithId } from 'mongodb';
 import type { ServiceScope } from '../authz/policy.ts';
 import { appendServiceEvent } from '../timeline/events.ts';
+import { advanceRecord, serviceTransaction, versionNumber } from './records.ts';
 import type { ServiceRecordDocument } from './records.ts';
-
-const transaction: TransactionOptions = {
-  readConcern: { level: 'snapshot' },
-  writeConcern: { w: 'majority' },
-  readPreference: 'primary',
-};
 
 interface AssignmentDocument {
   serviceRecordId: ObjectId;
@@ -18,25 +12,20 @@ interface AssignmentDocument {
 
 type AssignmentResult = { kind: 'unchanged' | 'changed' } | { kind: 'missing-record' } | { kind: 'missing-technician' };
 
-function versionNumber(value: Int32 | number) {
-  return value instanceof Int32 ? value.valueOf() : Number(value);
+export function findEligibleTechnician(db: Db, session: ClientSession, technicianId: ObjectId) {
+  return db.collection('users').findOne({ _id: technicianId, role: 'technician' }, { session, projection: { _id: 1 } });
 }
 
-async function advanceRecord(
-  db: Db,
-  session: ClientSession,
-  id: ObjectId,
-  version: Int32 | number,
-  extra: Partial<Pick<ServiceRecordDocument, 'description'>> = {},
+export async function appendTechnicianAssignment(
+  db: Db, session: ClientSession, pair: Pick<AssignmentDocument, 'serviceRecordId' | 'technicianId'>,
+  actorId: ObjectId, sequence: number, at: Date,
 ) {
-  // Membership changes and description edits must contend on this same record.
-  const updated = await db.collection<ServiceRecordDocument>('serviceRecords').findOneAndUpdate(
-    { _id: id, version },
-    { ...(extra.description === undefined ? {} : { $set: extra }), $currentDate: { updatedAt: true }, $inc: { version: new Int32(1) } },
-    { returnDocument: 'after', session },
-  );
-  if (!updated) throw new Error('Service record version changed during assignment');
-  return updated;
+  if (!session.inTransaction()) throw new TypeError('Assignment append requires an active transaction');
+  await db.collection<AssignmentDocument>('assignments').insertOne({ ...pair, assignedAt: at }, { session });
+  await appendServiceEvent(db, session, {
+    serviceRecordId: pair.serviceRecordId, sequence, actorId, occurredAt: at,
+    type: 'technicianAssigned', details: { technicianId: pair.technicianId },
+  });
 }
 
 export async function assignTechnician(db: Db, input: {
@@ -52,28 +41,15 @@ export async function assignTechnician(db: Db, input: {
     const existing = await assignments.findOne({
       serviceRecordId: input.serviceRecordId, technicianId: input.technicianId,
     }, { session: active });
-    const technician = await db.collection('users').findOne(
-      { _id: input.technicianId, role: 'technician' },
-      { session: active, projection: { _id: 1 } },
-    );
+    const technician = await findEligibleTechnician(db, active, input.technicianId);
     if (!technician) return { kind: 'missing-technician' as const };
     if (existing) return { kind: 'unchanged' as const };
     const updated = await advanceRecord(db, active, input.serviceRecordId, record.version);
-    await assignments.insertOne({
-      serviceRecordId: input.serviceRecordId,
-      technicianId: input.technicianId,
-      assignedAt: updated.updatedAt,
-    }, { session: active });
-    await appendServiceEvent(db, active, {
-      serviceRecordId: input.serviceRecordId,
-      sequence: versionNumber(updated.version),
-      actorId: input.actorId,
-      occurredAt: updated.updatedAt,
-      type: 'technicianAssigned',
-      details: { technicianId: input.technicianId },
-    });
+    await appendTechnicianAssignment(db, active, {
+      serviceRecordId: input.serviceRecordId, technicianId: input.technicianId,
+    }, input.actorId, versionNumber(updated.version), updated.updatedAt);
     return { kind: 'changed' as const };
-  }, transaction));
+  }, serviceTransaction));
 }
 
 export async function unassignTechnician(db: Db, input: {
@@ -103,7 +79,7 @@ export async function unassignTechnician(db: Db, input: {
       details: { technicianId: input.technicianId },
     });
     return { kind: 'changed' as const };
-  }, transaction));
+  }, serviceTransaction));
 }
 
 export async function editAssignedDescription(db: Db, input: {
@@ -125,7 +101,7 @@ export async function editAssignedDescription(db: Db, input: {
       description: input.description,
     });
     return { kind: 'edited' as const, record: updated };
-  }, transaction));
+  }, serviceTransaction));
 }
 
 export async function readVisibleServiceRecord(db: Db, id: ObjectId, scope: Exclude<ServiceScope, { kind: 'denied' }>) {

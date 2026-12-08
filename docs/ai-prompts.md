@@ -269,3 +269,21 @@ Hermes added manager-only assignment changes, scoped service detail and list, an
 ### What I corrected and how
 
 Grok 4.7 returned HTTP 402 during the first run. I preserved Hermes's changes and verified GPT-6.2-sol after the human switched models. I had reproduced a 204 when deleting an assignment from a nonexistent record, and a case where dangling assignments hid a valid page. I asked Hermes to check the parent first and apply the page limit after joining to service records. I reran both cases and confirmed a 404 for the missing parent and the expected visible records across both pages. The record and its assignment event now share the successful database update time. I validated the OpenAPI additions and checked that Graphify indexed the assignment module.
+
+## FM-013 — Booking and start
+
+### Prompt
+
+> Implement the guarded Due → Booked → In Service transitions as an explicit state machine per /home/radical/.local/state/fleet-maintenance/FM-013-context.md. Verify atomic booking, assigned-technician start, and illegal transition conflicts, then commit locally.
+
+### What I got
+
+Hermes added manager booking and assigned-technician start. Booking commits the schedule, any new technician assignment, and the timeline entries in one transaction. I reran the locked install, lint, typecheck, build, four HTTP smoke checks, and all 22 MongoDB checks from a clean snapshot. The lifecycle suite covered start after concurrent unassignment. In a separate run through the built API with the restricted MongoDB role, I verified one winner for concurrent bookings and starts, checked the schedule and audit actors, and forced the status-event insert to fail. The record, schedule, new assignment, and earlier event in that transaction all rolled back.
+
+### Review prompt
+
+> Map malformed booking JSON to INVALID_BOOKING while preserving existing create and edit error contracts. Add a mounted-route regression test and record this prompt.
+
+### What I corrected and how
+
+I reproduced a booking request with malformed JSON that returned the service creation error. I asked Hermes to give booking a route-local error mapper. I verified that booking now returns `INVALID_BOOKING` and that create and edit still return `INVALID_SERVICE` for malformed JSON. I validated the OpenAPI document and confirmed that its existing route declarations stayed intact. I refreshed Graphify and checked the lifecycle module was indexed. Hermes hit HTTP 429 after staging its changes. I matched the staged tree to the independently verified snapshot and made the local commit.

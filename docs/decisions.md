@@ -79,3 +79,9 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** Normalize technician membership with one unique pair, and advance the shared service record version in the same transaction as each membership change or description edit. Use the successful database write time for assignment and event timestamps.
 - **Rejected:** Independent membership and description writes, request-start timestamps, and paging assignment IDs before verifying the joined record exists.
 - **Why:** A stale edit must retry against current membership. Duplicate target-state requests produce no extra audit events, and missing joined records do not hide valid pages.
+
+## Decision 14 — Explicit booking and start actions
+
+- **Chose:** A manager can book only Due records; a currently assigned technician can start only scheduled Booked records. Booking keeps existing assignments and adds the selected technician when needed.
+- **Rejected:** Generic status edits, manager start, and automatic rescheduling when the last technician is removed.
+- **Why:** Dedicated actions make authorization and illegal moves explicit. The shared version fence orders start against unassignment and preserves the audit trail. Completion permissions, baselines, and active-work removal policy are still open.
