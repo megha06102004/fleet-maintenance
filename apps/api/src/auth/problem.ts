@@ -23,6 +23,7 @@ const problems = {
   INVALID_SERVICE_ID: [400, 'Bad Request', 'Provide a valid service record ID.'],
   INVALID_SERVICE_QUERY: [400, 'Bad Request', 'Provide valid service history parameters.'],
   INVALID_ALERT_QUERY: [400, 'Bad Request', 'Provide valid overdue alert page parameters.'],
+  INVALID_DASHBOARD_QUERY: [400, 'Bad Request', 'Provide valid dashboard page parameters.'],
   ALERT_NOT_FOUND: [404, 'Not Found', 'The overdue alert was not found.'],
   SERVICE_NOT_FOUND: [404, 'Not Found', 'The service record was not found.'],
   INVALID_TECHNICIAN_ID: [400, 'Bad Request', 'Provide a valid technician ID.'],

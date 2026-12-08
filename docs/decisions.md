@@ -121,3 +121,9 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** Start with seven elapsed UTC days of grace and use a strict cutoff. Store a fleet-wide dismissal keyed by the preventive service-record ID.
 - **Rejected:** Starting grace at reconciliation time or suppressing future alerts by vehicle ID.
 - **Why:** Downtime should preserve the original due date. Each service cycle needs its own alert, and badge and list must agree when a dismissal overlaps a read.
+
+## Decision 21 — Separate vehicle state from historical record totals
+
+- **Chose:** Count distinct active vehicles for fleet headlines, all persisted records for status reporting, and current valid assignments for each technician. Use one snapshot and one clock for the entire report, with Monday-start UTC weeks.
+- **Rejected:** Counting alert dismissals as a maintenance state change or grouping completions by edit time.
+- **Why:** Dismissing an alert does not service a vehicle, and a later edit must not move a completed job between reporting weeks. Archived or dangling service history still belongs in record metrics.

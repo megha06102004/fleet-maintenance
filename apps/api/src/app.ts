@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { createAlertsRouter } from './alerts/router.ts';
 import { createAuthRouter } from './auth/router.ts';
 import type { AuthDependencies } from './auth/runtime.ts';
+import { dashboardHandler } from './dashboard/handler.ts';
 import { createServiceRecordsRouter, createVehicleHistoryRouter } from './services/router.ts';
 import { createVehiclesRouter } from './vehicles/router.ts';
 
@@ -32,6 +33,7 @@ export function createApp(webRoot?: string, auth?: AuthDependencies) {
   });
   api.use('/v1/auth', createAuthRouter(auth));
   api.use('/v1/alerts', createAlertsRouter(auth));
+  api.get('/v1/dashboard', dashboardHandler(auth));
   api.use('/v1/vehicles', createVehicleHistoryRouter(auth));
   api.use('/v1/vehicles', createVehiclesRouter(auth));
   api.use('/v1/service-records', createServiceRecordsRouter(auth));

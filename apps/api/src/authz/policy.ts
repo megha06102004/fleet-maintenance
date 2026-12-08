@@ -9,7 +9,7 @@ export function allows(actor: Actor, action: string): boolean {
   if (actor?.role !== 'manager' || !(actor.id instanceof ObjectId)) return false;
   return action === 'vehicle:read' || action === 'vehicle:manage'
     || action === 'service:create' || action === 'assignment:manage' || action === 'service:book' || action === 'service:export'
-    || action === 'alerts:manage';
+    || action === 'alerts:manage' || action === 'dashboard:read';
 }
 
 export function serviceScope(actor: Actor, action: string): ServiceScope {

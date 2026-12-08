@@ -156,6 +156,14 @@ The alert list and badge total use one MongoDB snapshot and the same dismissal f
 
 Dismissal inserts one fleet-wide record keyed by the preventive service-record ID. The transaction checks eligibility and leaves the service lifecycle and timeline intact. Retries return 204 and retain the first actor and timestamp, even after booking or archive. A later preventive cycle has a new record ID and can raise its own alert. Run the migration and reconcile the runtime role before enabling the new routes.
 
+## Manager dashboard
+
+FM-020 serves `GET /api/v1/dashboard` from one read-only MongoDB snapshot transaction. It captures the reporting clock once, runs sequential aggregations, and returns bounded grouped results and one technician page; no fleet documents are loaded into application memory. The report needs no additional grants or indexes.
+
+Vehicle headlines count distinct active vehicles per category, including manual Due and In Service work; categories can overlap. Overdue uses the alert eligibility predicate before dismissals, so the badge can shrink without changing the dashboard. Status totals count records, including archived and dangling history. Technician counts include current technicians with no assignments, ignore missing links and nontechnician users, and credit each co-assignee separately. Count descending and technician ID ascending order the page.
+
+The completion series uses valid `completedAt` on Completed records, includes the request instant, and excludes future timestamps. Eight Monday-start UTC buckets include the current partial week and fill missing weeks with zero. The headline for this week uses the final bucket. Subsequent page requests receive their own snapshot.
+
 ## Proposed next pieces
 
 Add identity, fleet, servicing, and reporting modules only as their behavior lands. Express will own validation and authorization; the client will never connect directly to MongoDB. The migration and integration suite use the official MongoDB Node.js driver, pinned at 7.10.0 in the API workspace.
@@ -173,4 +181,4 @@ Atlas Free plus a single Render Free web service is a candidate topology, not a 
 
 ## Scope boundaries
 
-FM-019 completes the overdue-alert API. Dashboard, timeline endpoints, frontend workflows, and deployment are pending. The modular monolith avoids separate services and speculative caching so the core lifecycle and access rules can be proven first. Record stretch features and any cuts separately from deferred work.
+FM-020 adds the dashboard API. Timeline endpoints, frontend workflows, and deployment are pending. The modular monolith avoids separate services and speculative caching so the core lifecycle and access rules can be proven first. Record stretch features and any cuts separately from deferred work.

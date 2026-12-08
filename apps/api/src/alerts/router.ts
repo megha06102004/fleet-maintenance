@@ -5,28 +5,10 @@ import { authenticatedPrincipal, withPrincipal } from '../auth/guard.ts';
 import { problem } from '../auth/problem.ts';
 import type { AuthDependencies } from '../auth/runtime.ts';
 import { allows } from '../authz/policy.ts';
+import { numberedPageOptions } from '../http-page.ts';
 import { parseServiceRecordId } from '../services/model.ts';
 import { dismissOverdueAlert, listOverdueAlerts } from './overdue.ts';
 import { defaultOverduePolicy } from './policy.ts';
-
-function pageOptions(url: string) {
-  const start = url.indexOf('?');
-  const query = start === -1 ? '' : url.slice(start);
-  try {
-    if (decodeURIComponent(query).includes('\0')) return null;
-  } catch (error) {
-    if (error instanceof URIError) return null;
-    throw error;
-  }
-  const values = new Map<string, number>();
-  for (const [key, value] of new URLSearchParams(query)) {
-    if ((key !== 'page' && key !== 'limit') || values.has(key) || !/^[1-9][0-9]{0,3}$(?![\s\S])/.test(value)) return null;
-    const number = Number(value);
-    if (number > (key === 'page' ? 1000 : 100)) return null;
-    values.set(key, number);
-  }
-  return { page: values.get('page') ?? 1, limit: values.get('limit') ?? 25 };
-}
 
 export function createAlertsRouter(deps?: AuthDependencies) {
   const router = express.Router({ caseSensitive: true });
@@ -36,7 +18,7 @@ export function createAlertsRouter(deps?: AuthDependencies) {
     next();
   }));
   router.get('/overdue', async (request, response) => {
-    const options = pageOptions(request.url);
+    const options = numberedPageOptions(request.url);
     if (!options) return problem(response, 'INVALID_ALERT_QUERY');
     if (!deps) throw new Error('Alert storage is unavailable');
     response.json(await listOverdueAlerts(deps.db, policy.now(), policy.graceDays, options));

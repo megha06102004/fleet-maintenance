@@ -387,3 +387,19 @@ A clean Git snapshot passed the locked install, lint, typecheck, build, four smo
 ### What I corrected and how
 
 Hermes hit HTTP 429 after its focused tests passed and before it committed. My first full run found an old test assertion that still expected the runtime role to be denied read access to the new dismissals collection. I removed that assertion and verified that the runtime role could read and insert dismissals while MongoDB still denied updates, deletes, and drops. I reran the full suite, completed the documentation, and committed Hermes's verified implementation locally.
+
+## FM-020 — Snapshot dashboard metrics
+
+### Prompt
+
+> Implement the manager dashboard API with snapshot-consistent fleet aggregates and eight UTC week buckets per /home/radical/.local/state/fleet-maintenance/FM-020-context.md. Verify distinct vehicle counts, assignment totals, and week boundaries, then commit locally.
+
+### What I got
+
+Hermes added the manager dashboard API. I verified that it counted distinct active vehicles even with overlapping work, preserved archived service history in record totals, and kept dismissed alerts in the dashboard's overdue count. The built API returned eight Monday-start UTC weeks with zeros for empty weeks. I verified the earliest included instant, the new year, and the request cutoff. Technician pages kept their total on an empty page and included technicians with no assignments.
+
+I reran the locked install, lint, typecheck, build, four HTTP smoke tests, and all 43 MongoDB checks with the authenticated runtime role. The authenticated integration test observed that the dashboard commands shared one snapshot transaction. I checked OpenAPI and the prior operation contracts, and verified that Graphify indexed the report.
+
+### What I corrected and how
+
+The first mounted test returned 404 because the dashboard route had not been wired. I reran it after Hermes mounted the handler, then independently checked the report through the built API. The first request used the existing role grants.

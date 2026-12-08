@@ -77,7 +77,7 @@ test('authenticated runtime principal can append timeline events but not edit th
     runtimeUrl.password = password;
     runtimeUrl.pathname = `/${name}`;
     runtimeUrl.searchParams.set('authSource', name);
-    runtime = new MongoClient(runtimeUrl.toString(), { serverSelectionTimeoutMS: 5000, socketTimeoutMS: 15000 });
+    runtime = new MongoClient(runtimeUrl.toString(), { serverSelectionTimeoutMS: 5000, socketTimeoutMS: 15000, monitorCommands: true });
     await runtime.connect();
     const scoped = runtime.db(name);
     const actorId = new ObjectId();
@@ -191,6 +191,31 @@ test('authenticated runtime principal can append timeline events but not edit th
       });
       assert.equal(dismissal.status, 204);
       assert.equal((await list()).total, before.total - 1);
+      const aggregates = [];
+      const observe = ({ commandName, command }) => {
+        if (commandName === 'aggregate') aggregates.push(command);
+      };
+      runtime.on('commandStarted', observe);
+      let report;
+      try {
+        const dashboard = await fetch(`http://127.0.0.1:${port}/api/v1/dashboard`, { headers, signal: AbortSignal.timeout(8000) });
+        assert.equal(dashboard.status, 200);
+        report = await dashboard.json();
+      } finally { runtime.off('commandStarted', observe); }
+      assert.equal(report.headline.vehiclesOverdue, before.total);
+      assert.equal(report.byTechnician.total, 1);
+      assert.equal(report.byTechnician.items[0].count, 2);
+      assert.equal(report.completionsByWeek.length, 8);
+      assert.ok(aggregates.length > 1);
+      const [first, ...remaining] = aggregates;
+      assert.equal(first.startTransaction, true);
+      assert.equal(first.readConcern.level, 'snapshot');
+      for (const command of remaining) {
+        assert.deepEqual(command.lsid, first.lsid);
+        assert.deepEqual(command.txnNumber, first.txnNumber);
+        assert.equal(command.autocommit, false);
+        assert.equal(command.startTransaction, undefined);
+      }
       const filter = { _id: preventive._id };
       assert.deepEqual((await scoped.collection('alertDismissals').findOne(filter)).actorId, managerId);
       await assertDenied(scoped.collection('alertDismissals').updateOne(filter, { $set: { actorId } }));

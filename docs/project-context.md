@@ -11,7 +11,7 @@
 | 5. Assignments | Managers alone change the many-to-many assignments. Technicians see their assignments across vehicles. Verify visibility on unassignment. |
 | 6. Find records | FM-016 covers the v1 API: literal case-insensitive search, intersecting filters, deterministic sort and role-scoped totals. Legacy cursor callers still work. The frontend list is separate. |
 | 7. CSV | FM-017 adds bounded manager odometer import with independent row results; FM-018 adds manager service-history export with spreadsheet-safe text and disconnect cleanup. CSV UI is separate. |
-| 8. Dashboard | Headline vehicles Due, In Service and overdue, plus services completed this week; status and technician breakdowns and eight weeks of completions. Test boundaries, distinct vehicle counts and zero weeks. |
+| 8. Dashboard | FM-020 provides manager-only headline counts, status and technician breakdowns, and eight Monday-start UTC completion buckets from one snapshot. The dashboard UI is pending. |
 | 9. Timeline | Immutable creation, status changes with old/new values and actor, assignments/unassignments and notes. Check order, contents, atomicity and non-editability. |
 | 10. Alerts | FM-019 provides the manager-only overdue list and badge total, a configurable grace period, and dismissal for the current cycle. The navigation badge and alerts UI are pending. |
 
