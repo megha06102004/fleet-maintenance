@@ -29,6 +29,7 @@ From the repository root, use `nvm install` if the pinned runtime is absent, the
 | `npm run build` | Compile Express and bundle the React app. |
 | `npm start` | Serve the completed build on `http://127.0.0.1:3000`; override `HOST` and `PORT`. |
 | `npm run smoke` | Build and verify the HTML/module entry, OpenAPI health examples and media types, HTTP 200/400/404, and HEAD through the Vite proxy and Express production origin. No database or browser dependency. |
+| `npm run db:provision-role --workspace @fleet/api` | Idempotently create or replace the `fleetRuntime` role on `MONGODB_DATABASE`. A deployment admin runs this; application startup does not. |
 
 ## Local MongoDB replica set
 
@@ -89,11 +90,17 @@ Default lists include active vehicles only. `?limit=10&includeArchived=true` inc
 
 FM-009 accepts an optional odometer on the existing manager PATCH. A higher reading uses a conditional update scoped by vehicle ID and stored odometer less than the proposed BSON long, then appends one `manual` reading in the same snapshot transaction. The driver retries transient transaction errors; the callback does not loop. An equal reading writes no history. Metadata included with an equal reading is applied only while the stored odometer still equals the proposed value. A lower reading returns 409 `ODOMETER_REGRESSION` and changes neither metadata nor history. Create appends one `initial` reading with the same actor, value, and server acceptance time as `recordedAt` and `effectiveAt`. Vehicles created before this migration keep their snapshot and get no fabricated history. [MongoDB transactions](https://www.mongodb.com/docs/drivers/node/current/crud/transactions/)
 
+## Append-only service timeline
+
+FM-010 adds `serviceEvents` and a store that appends only inside the caller's active MongoDB transaction. An inactive session is rejected before any write. The caller supplies the positive safe-integer sequence; the store does not allocate one with a count or maximum. Reads are scoped to one service record, optionally after a sequence, and limited to 100. Event details are a discriminated union: empty `created`, `statusChanged` with `from`/`to` of `due`, `booked`, `in_service`, or `completed`, assignment events with a technician ID, and a trimmed note of 1–2000 code points. A null actor is allowed only on `created`. There is no edit or delete function and no public timeline route. Status transition rules remain with the future service callers. [MongoDB transactions](https://www.mongodb.com/docs/drivers/node/current/crud/transactions/)
+
+The versioned runtime role `fleetRuntime` grants only `users` find, `sessions` find/insert/remove, `vehicles` find/insert/update, `odometerReadings` find/insert, and `serviceEvents` find/insert. It inherits no roles. Self-managed MongoDB applies that list with [`createRole`](https://www.mongodb.com/docs/manual/reference/command/createRole/) through the explicit CLI. Atlas custom roles use the same action list in the [Atlas UI or API](https://www.mongodb.com/docs/atlas/security-add-mongodb-roles/); this CLI is not an Atlas provisioner. The no-auth Compose fixture stays local development only. CI does not set `MONGODB_AUTH_TEST_URI`; the authenticated denial proof is an opt-in loopback replica-set check and removes its temporary user, role, and database without stopping either daemon.
+
 ## Proposed next pieces
 
 Add identity, fleet, servicing, and reporting modules only as their behavior lands. Express will own validation and authorization; the client will never connect directly to MongoDB. The migration and integration suite use the official MongoDB Node.js driver, pinned at 7.10.0 in the API workspace.
 
-MongoDB now persists sessions and vehicles; service persistence is proposed. Apply the same authorization scope to details, lists, totals, timelines, and other role-visible projections. Check mileage on accepted writes and make date reconciliation bounded, idempotent, and callable on startup or on demand. Preserve effective due time across downtime; a separately deployed worker is an option only if a sleeping host cannot meet the agreed timing requirement.
+MongoDB now persists sessions, vehicles, odometer readings, and service timeline events. Service records remain proposed. Apply the same authorization scope to details, lists, totals, timelines, and other role-visible projections. Check mileage on accepted writes and make date reconciliation bounded, idempotent, and callable on startup or on demand. Preserve effective due time across downtime; a separately deployed worker is an option only if a sleeping host cannot meet the agreed timing requirement.
 
 Atlas Free plus a single Render Free web service is a candidate topology, not a deployment decision. Check runtime compatibility, transaction support, scoped database roles, and wake behavior before provisioning. Report cold-start behavior separately from steady-state performance.
 
@@ -106,4 +113,4 @@ Atlas Free plus a single Render Free web service is a candidate topology, not a 
 
 ## Scope boundaries
 
-FM-009 stores monotonic odometer readings with vehicle edits, but does not add account registration, demo seeding, frontend work, a history API, CSV import, service records, or deployment. The modular monolith avoids separate services and speculative caching so the core lifecycle and access rules can be proven first. Record stretch features and any cuts separately from deferred work.
+FM-010 stores an append-only service timeline and a collection-scoped runtime role, but does not add account registration, demo seeding, frontend work, a history API, CSV import, service-record routes, or deployment. The modular monolith avoids separate services and speculative caching so the core lifecycle and access rules can be proven first. Record stretch features and any cuts separately from deferred work.

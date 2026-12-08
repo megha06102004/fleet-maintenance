@@ -213,3 +213,21 @@ Hermes added odometer edits to the manager PATCH and a repeatable migration for 
 ### What I corrected and how
 
 The first rollback test attempted to lower a vehicle that was already at the maximum, so the request stopped before the history insert. I asked Hermes to use a separate vehicle and remove the retry loop inside the transaction snapshot. In my independent check, I forced the history insert to fail during a valid increase and during vehicle creation. Both vehicle writes rolled back. I checked that Graphify indexed the odometer module and that generated graph files remained local.
+
+## FM-010 — Append-only service timeline
+
+### Prompt
+
+> Implement the append-only service timeline store with typed events and collection-scoped MongoDB privileges per /home/radical/.local/state/fleet-maintenance/FM-010-context.md. Verify ordering, transactional append, and denied edits with an authenticated runtime principal, then commit locally.
+
+### What I got
+
+Hermes added the service-event migration, ordered timeline reads, and a collection-scoped MongoDB role. I reran the locked install, lint, typecheck, build, four HTTP smoke checks, and all 17 MongoDB checks from a clean Git snapshot. I also provisioned the restricted role twice, then used it with the built API for sign-in, vehicle creation, odometer history, and logout. On the authenticated replica set I verified ordered reads, rollback, and MongoDB's denial of event updates, deletes, and collection drops. The public API contract stayed byte-for-byte identical. The authenticated permission test runs locally when its fixture is configured.
+
+### Review prompt
+
+> Require an active caller transaction for every timeline append and type event details as a discriminated union. Verify an inactive session cannot write an event and record this review prompt.
+
+### What I corrected and how
+
+I reproduced an append using a MongoDB session that had no active transaction. I asked Hermes to require an active transaction and tie each event type to its own details in TypeScript. I reran the inactive-session case and confirmed no event was written. I also verified the new store and runtime role in the refreshed local Graphify index.

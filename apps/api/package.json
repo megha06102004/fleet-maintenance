@@ -6,6 +6,7 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc",
     "db:migrate": "node src/db/migrate.ts",
+    "db:provision-role": "node src/db/provision-role.ts",
     "test:mongo": "node --test test/*.test.mjs"
   },
   "dependencies": { "argon2": "0.45.2", "express": "5.3.0", "mongodb": "7.10.0", "zod": "4.6.7" },

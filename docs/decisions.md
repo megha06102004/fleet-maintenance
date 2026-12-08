@@ -61,3 +61,9 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** Increase the stored BSON long only when it is less than the proposed reading, and append the manual reading in the same snapshot transaction. Rely on the Node driver's `withTransaction` retries. Equal readings write no history.
 - **Rejected:** An in-callback retry loop, an unconditional snapshot write, and fabricating readings for vehicles created before the history collection existed.
 - **Why:** The predicate decides the committed order. A failed history insert rolls the vehicle write back, and a retried callback must not duplicate work from inside one snapshot. The current snapshot stays authoritative when no reading was recorded.
+
+## Decision 11 — Append-only timeline with a collection-scoped runtime role
+
+- **Chose:** Require an active caller transaction for every timeline append, accept only a discriminated event union, and grant the runtime role exact collection actions with no inherited roles. A separate admin CLI provisions the role.
+- **Rejected:** Allocating sequence with a count or maximum, allowing an inactive session to write, built-in database roles, and creating the role during application startup.
+- **Why:** The future service mutation can append history in the same transaction that advances the record version. The database, not the absence of an HTTP route, denies update, delete, and drop. Atlas must apply the same action list through its own role UI or API.

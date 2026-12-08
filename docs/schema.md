@@ -1,6 +1,6 @@
 # Schema
 
-## Implemented: `users`, `sessions`, `vehicles`, and `odometerReadings`
+## Implemented: `users`, `sessions`, `vehicles`, `odometerReadings`, and `serviceEvents`
 
 The ordered migration CLI first applies `001-users`. It creates `users` with a strict validator, or handles `NamespaceExists` by applying the same validator via [`collMod`](https://www.mongodb.com/docs/manual/reference/command/collmod/). `emailNormalized` and `passwordHash` are required BSON strings; `role` is required and accepts only `manager` or `technician`. The unique ascending index `users_emailNormalized_unique` enforces exact stored-value uniqueness. Sign-in normalizes the submitted email and verifies the stored Argon2id PHC hash. The validator does not provision users or verify hash parameters.
 
@@ -14,6 +14,8 @@ Registration is trimmed, runs of ASCII spaces collapse, and letters are uppercas
 
 `004-odometer-readings` adds strict `odometerReadings`: `_id:ObjectId`, `vehicleId:ObjectId`, `value:long` from 0 through the JSON safe-integer maximum, `actorId:ObjectId`, `recordedAt:date`, `effectiveAt:date`, and `source` of `initial` or `manual`. No other fields are accepted. `odometerReadings_vehicle_recordedAt_id` orders later history lookup by vehicle, acceptance time, and ID. New creates append one `initial` reading in the same transaction as the vehicle. Increased PATCH readings append one `manual` reading only after the conditional snapshot update matches. Both dates are the server acceptance time; there is no backdating field. Vehicles that already existed without readings stay valid, and the current vehicle snapshot remains authoritative for them.
 
+`005-service-events` adds strict `serviceEvents`. Required fields are `_id:ObjectId`, `serviceRecordId:ObjectId`, `sequence:long` from 1 through the JSON safe-integer maximum, `actorId:objectId/null`, `occurredAt:date`, `type`, and `details`. No other top-level fields are accepted. `created` details are empty and may have a null actor. `statusChanged` requires `from` and `to` in `due`, `booked`, `in_service`, or `completed`. `technicianAssigned` and `technicianUnassigned` require `technicianId:ObjectId`. `noteAdded` requires nonblank `text` of at most 2000 code points. Those three types require an actor. The unique index `serviceEvents_record_sequence_unique` is the only lookup index and orders each record by caller-supplied sequence. The store does not choose the next sequence. Reruns keep existing events.
+
 ## Proposed collections
 
 Candidate BSON types follow. Each collection has an `_id:ObjectId`; references use `ObjectId`, timestamps use BSON `date`, and integer odometer/distance values are proposed as `long` in the agreed base unit. Nullability, field names, and the complete index set must be verified at implementation.
@@ -22,12 +24,11 @@ Candidate BSON types follow. Each collection has an `_id:ObjectId`; references u
 | --- | --- | --- |
 | `serviceRecords` | `vehicleId:ObjectId`, `description:string`, `kind:string`, `status:string`, `version:int`, `dueAt:date/null`, `scheduledAt:date/null`, `completedAt:date/null`, `completedOdometer:long/null`, `updatedAt:date` | Vehicle 1:N records; validate status/field shape and index history by vehicle. Consider a partial unique index for one active preventive record per vehicle, pending the repair/manual-work decision. |
 | `assignments` | `serviceRecordId:ObjectId`, `technicianId:ObjectId`, `assignedAt:date` | Service records N:M technicians; unique pair, reverse index by technician and record. |
-| `serviceEvents` | `serviceRecordId:ObjectId`, `sequence:long`, `actorId:ObjectId/null`, `type:string`, `occurredAt:date`, `details:object` | Record 1:N ordered events; unique record/sequence, with typed details for status old/new values, notes, and assignment events. Proposed runtime role allows read/insert, not update/delete; separate migration principal. |
 | `alertDismissals` | `serviceRecordId:ObjectId`, `dismissedBy:ObjectId`, `dismissedAt:date` | Candidate unique cycle identity using the preventive record ID, subject to cycle policy; a later cycle gets a new identity. |
 
 ## Enforcement and denormalization
 
-Use database validators and unique indexes for durable field and identity constraints. Enforce cross-document references, technician role eligibility, viewer scope, and allowed transitions in application services; guard state-changing writes with database predicates and transactions. Vehicle odometer increases compare the proposed BSON long with the stored snapshot inside the write predicate, then append the reading in that transaction. Service timeline events remain a proposal: append them atomically with the corresponding mutation and handle retries without duplicate effects.
+Use database validators and unique indexes for durable field and identity constraints. Enforce cross-document references, technician role eligibility, viewer scope, and allowed transitions in application services; guard state-changing writes with database predicates and transactions. Vehicle odometer increases compare the proposed BSON long with the stored snapshot inside the write predicate, then append the reading in that transaction. Service timeline appends use the caller-supplied sequence inside the caller's active transaction. Service records and their transition rules remain a proposal.
 
 Store current odometer and the last completed-service baselines on `vehicles` for threshold checks without replaying history. `odometerReadings` and `serviceEvents` retain provenance; transactions must keep snapshots, history and timeline consistent. Store effective due time on the record so late reconciliation does not restart grace.
 

@@ -7,6 +7,7 @@ const migrations = [
   { id: '002-sessions', apply: ensureSessions },
   { id: '003-vehicles', apply: ensureVehicles },
   { id: '004-odometer-readings', apply: ensureOdometerReadings },
+  { id: '005-service-events', apply: ensureServiceEvents },
 ];
 
 async function ensureCollection(db: Db, name: string, validation: CreateCollectionOptions) {
@@ -111,6 +112,76 @@ async function ensureOdometerReadings(db: Db) {
   await db.collection('odometerReadings').createIndex(
     { vehicleId: 1, recordedAt: 1, _id: 1 },
     { name: 'odometerReadings_vehicle_recordedAt_id' },
+  );
+}
+
+async function ensureServiceEvents(db: Db) {
+  const statuses = ['due', 'booked', 'in_service', 'completed'];
+  const properties = {
+    _id: { bsonType: 'objectId' },
+    serviceRecordId: { bsonType: 'objectId' },
+    sequence: { bsonType: 'long', minimum: 1, maximum: Long.fromNumber(Number.MAX_SAFE_INTEGER) },
+    actorId: { bsonType: ['objectId', 'null'] },
+    occurredAt: { bsonType: 'date' },
+    type: { bsonType: 'string', enum: ['created', 'statusChanged', 'technicianAssigned', 'technicianUnassigned', 'noteAdded'] },
+    details: { bsonType: 'object' },
+  };
+  await ensureCollection(db, 'serviceEvents', {
+    validator: {
+      $jsonSchema: {
+        bsonType: 'object',
+        additionalProperties: false,
+        required: Object.keys(properties),
+        properties,
+        oneOf: [
+          {
+            properties: {
+              type: { enum: ['created'] },
+              details: { bsonType: 'object', additionalProperties: false, maxProperties: 0 },
+            },
+          },
+          {
+            properties: {
+              type: { enum: ['statusChanged'] },
+              actorId: { bsonType: 'objectId' },
+              details: {
+                bsonType: 'object', additionalProperties: false, required: ['from', 'to'],
+                properties: {
+                  from: { bsonType: 'string', enum: statuses },
+                  to: { bsonType: 'string', enum: statuses },
+                },
+              },
+            },
+          },
+          {
+            properties: {
+              type: { enum: ['technicianAssigned', 'technicianUnassigned'] },
+              actorId: { bsonType: 'objectId' },
+              details: {
+                bsonType: 'object', additionalProperties: false, required: ['technicianId'],
+                properties: { technicianId: { bsonType: 'objectId' } },
+              },
+            },
+          },
+          {
+            properties: {
+              type: { enum: ['noteAdded'] },
+              actorId: { bsonType: 'objectId' },
+              details: {
+                bsonType: 'object', additionalProperties: false, required: ['text'],
+                properties: { text: { bsonType: 'string', minLength: 1, maxLength: 2000, pattern: '\\S' } },
+              },
+            },
+          },
+        ],
+      },
+    },
+    validationLevel: 'strict',
+    validationAction: 'error',
+  });
+  await db.collection('serviceEvents').createIndex(
+    { serviceRecordId: 1, sequence: 1 },
+    { name: 'serviceEvents_record_sequence_unique', unique: true },
   );
 }
 
