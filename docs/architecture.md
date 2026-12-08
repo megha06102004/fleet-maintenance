@@ -32,7 +32,7 @@ From the repository root, use `nvm install` if the pinned runtime is absent, the
 
 ## Local MongoDB replica set
 
-`compose.yaml` pins the official `mongo:8.0.34` image, matching the candidate demo's MongoDB major version. It persists data in the `mongo-data` named volume. Its health check initializes `rs0` only when uninitialized and succeeds only once the member is writable. The replica member advertises `mongo:27017` on the Compose network; host clients use `directConnection=true` because they cannot resolve that service name. This fixture has no authentication; use only for local development, not shared networks or deployment. The published port is loopback-only.
+`compose.yaml` pins the official `mongo:8.0.38` image, matching the candidate demo's MongoDB major version. It persists data in the `mongo-data` named volume. Its health check initializes `rs0` only when uninitialized and succeeds only once the member is writable. The replica member advertises `mongo:27017` on the Compose network; host clients use `directConnection=true` because they cannot resolve that service name. This fixture has no authentication; use only for local development, not shared networks or deployment. The published port is loopback-only.
 
 From the repository root, with the pinned Node/npm and a running Docker daemon:
 
@@ -54,7 +54,7 @@ References: [Node driver connection targets](https://www.mongodb.com/docs/driver
 
 The [CI workflow](../.github/workflows/ci.yml) runs one Ubuntu 24.04 job with a 15-minute limit for pull requests targeting `main`, pushes to `main`, and manual dispatch. It grants only `contents: read`, does not persist checkout credentials, pins both actions by commit, and uses no repository secrets or deployment steps. Node comes from `.nvmrc`; the root engine checks enforce the bundled npm version. The workflow disables package-manager caching and uses `npm ci`, lint, typecheck, and the smoke command's built-in build.
 
-After HTTP smoke, CI starts the existing Compose MongoDB service under a project name unique to the run attempt. It waits at most 90 seconds for health, shows Mongo logs if startup fails, passes the loopback URI only to the integration step, and removes the job's volume after a startup attempt even when startup or tests fail. Both local reviews used clean snapshots and a native MongoDB 8.0.34 `rs0` fixture on port `37117`. `actionlint` and `docker compose config --quiet` passed. A hosted Actions run still needs to verify container startup and teardown.
+After HTTP smoke, CI starts the existing Compose MongoDB service under a project name unique to the run attempt. It waits at most 90 seconds for health, shows Mongo logs if startup fails, passes the loopback URI only to the integration step, and removes the job's volume after a startup attempt even when startup or tests fail. The initial local reviews used clean snapshots and native MongoDB 8.0.34 on port `37117`. Hosted run `47994084888` passed install, lint, typecheck, HTTP smoke, and cleanup, but MongoDB exited at startup with `SERVER-121912` on a Linux kernel from the 6.19+ series. The repair updates the official image and test assertions to 8.0.38 rather than bypassing the server check. Static Compose validation and the native writable 8.0.38 replica-set suite on port `37118` passed; hosted recovery has not been confirmed. See the [MongoDB 8.0 release notes](https://www.mongodb.com/docs/manual/release-notes/8.0/).
 
 ## Sign-in and sessions
 

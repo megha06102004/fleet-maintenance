@@ -165,3 +165,9 @@ Hermes extracted the session guard and added explicit manager capabilities and t
 ### What I corrected and how
 
 I saw the first filter helper return a query for a denied scope and treat a missing record ID as a list lookup. I asked Hermes to separate the two predicates and require BSON IDs. I reran the checks with denied and malformed scopes, a missing record ID, and a string-valued record ID. Each invalid input was rejected before a filter was returned.
+
+## FM-005 — Hosted CI follow-up
+
+> Fix hosted CI's MongoDB kernel incompatibility by repinning the replica-set fixture to 8.0.38 per /home/radical/.local/state/fleet-maintenance/FM-005-hosted-fix-context.md. Commit the isolated CI repair before resuming FM-008.
+
+This prompt arrived after FM-008 started. Codex reported that hosted run `47994084888` passed the pre-database checks and cleanup but MongoDB 8.0.34 exited with `SERVER-121912`. In a separate worktree, Hermes verified the published official 8.0.38 Linux amd64 image tag, updated the Compose pin and all three test assertions, and left the workflow and safety checks unchanged. Compose config, `npm ci`, lint, typecheck, and all eleven MongoDB suite results passed locally on the native 8.0.38 writable `rs0` primary at `127.0.0.1:37118`. Hosted confirmation remains pending.

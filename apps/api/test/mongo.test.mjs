@@ -7,7 +7,7 @@ import { MongoClient } from 'mongodb';
 
 const exec = promisify(execFile);
 
-test('users migration and atomic writes on MongoDB 8.0.34 rs0', async (t) => {
+test('users migration and atomic writes on MongoDB 8.0.38 rs0', async (t) => {
   const uri = process.env.MONGODB_TEST_URI;
   assert.match(uri ?? '', /^mongodb:\/\/127\.0\.0\.1:[1-9]\d{0,4}\/\?replicaSet=rs0&directConnection=true$/,
     'Set MONGODB_TEST_URI to a disposable loopback rs0 fixture (see docs/architecture.md)');
@@ -21,7 +21,7 @@ test('users migration and atomic writes on MongoDB 8.0.34 rs0', async (t) => {
     assert.equal(hello.setName, 'rs0');
     assert.equal(hello.isWritablePrimary, true);
     const { version } = await db.admin().command({ buildInfo: 1 });
-    assert.equal(version, '8.0.34');
+    assert.equal(version, '8.0.38');
     t.diagnostic(`MongoDB ${version}, writable primary of ${hello.setName}`);
 
     const migrate = () => exec(process.execPath, ['src/db/migrate.ts'], {

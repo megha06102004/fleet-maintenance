@@ -66,7 +66,7 @@ test('real cookie principals enforce role and assignment isolation on MongoDB', 
     const hello = await db.admin().command({ hello: 1 });
     assert.equal(hello.setName, 'rs0');
     assert.equal(hello.isWritablePrimary, true);
-    assert.equal((await db.admin().command({ buildInfo: 1 })).version, '8.0.34');
+    assert.equal((await db.admin().command({ buildInfo: 1 })).version, '8.0.38');
     assert.equal(await db.listCollections().hasNext(), false);
     disposable = true;
     await exec(process.execPath, ['src/db/migrate.ts'], {
