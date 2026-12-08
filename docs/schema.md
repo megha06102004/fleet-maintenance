@@ -1,6 +1,6 @@
 # Schema
 
-## Implemented: `users`, `sessions`, `vehicles`, `odometerReadings`, `serviceEvents`, `serviceRecords`, and `assignments`
+## Implemented: `users`, `sessions`, `vehicles`, `odometerReadings`, `serviceEvents`, `serviceRecords`, `assignments`, and `alertDismissals`
 
 The ordered migration CLI first applies `001-users`. It creates `users` with a strict validator, or handles `NamespaceExists` by applying the same validator via [`collMod`](https://www.mongodb.com/docs/manual/reference/command/collmod/). `emailNormalized` and `passwordHash` are required BSON strings; `role` is required and accepts only `manager` or `technician`. The unique ascending index `users_emailNormalized_unique` enforces exact stored-value uniqueness. Sign-in normalizes the submitted email and verifies the stored Argon2id PHC hash. The validator does not provision users or verify hash parameters.
 
@@ -22,13 +22,7 @@ Registration is trimmed, runs of ASCII spaces collapse, and letters are uppercas
 
 FM-015 extends the rerunnable `003-vehicles` and `006-service-records` migrations without rewriting old rows. `vehicles` adds optional `baselineServiceRecordId:ObjectId` (requires both completion baselines), `initialOdometerSnapshot:long` (first observed mileage if no original reading exists), and `dueWriteFence:ObjectId` (an internal write token, never an API field). Generated records store `kind:preventive`, `cycleKey:string`, and `dueAt:date` together; all three are absent on manual records. Application transitions do not edit those fields. The unique partial `serviceRecords_vehicle_cycle_unique` index on `(vehicleId, cycleKey)` covers all preventive records. The unique partial `serviceRecords_vehicle_active_preventive_unique` index on `vehicleId` covers preventive records in `due`, `booked`, or `in_service` only. Catch-up uses the existing active vehicle cursor and chronological readings index. Runtime grants are unchanged.
 
-## Proposed collections
-
-Candidate BSON types follow. Each collection has an `_id:ObjectId`; references use `ObjectId`, timestamps use BSON `date`, and integer odometer/distance values are proposed as `long` in the agreed base unit. Nullability, field names, and the complete index set must be verified at implementation.
-
-| Collection | Proposed fields beyond `_id` | Ownership and candidate constraints / indexes |
-| --- | --- | --- |
-| `alertDismissals` | `serviceRecordId:ObjectId`, `dismissedBy:ObjectId`, `dismissedAt:date` | Candidate unique cycle identity using the preventive record ID, subject to cycle policy; a later cycle gets a new identity. |
+The rerunnable `008-alert-dismissals` migration adds strict `alertDismissals` documents with `_id:ObjectId` equal to the preventive service-record ID, `actorId:ObjectId`, and `dismissedAt:date`. The built-in unique index enforces one dismissal per record. The runtime role gains collection-scoped `find` and `insert`. The migration also adds the partial `serviceRecords_preventive_dueAt_id` index on `(dueAt, _id)` for preventive records in Due status. Reconcile the runtime role after applying the migration.
 
 ## Enforcement and denormalization
 

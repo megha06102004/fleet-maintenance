@@ -13,11 +13,11 @@
 | 7. CSV | FM-017 adds bounded manager odometer import with independent row results; FM-018 adds manager service-history export with spreadsheet-safe text and disconnect cleanup. CSV UI is separate. |
 | 8. Dashboard | Headline vehicles Due, In Service and overdue, plus services completed this week; status and technician breakdowns and eight weeks of completions. Test boundaries, distinct vehicle counts and zero weeks. |
 | 9. Timeline | Immutable creation, status changes with old/new values and actor, assignments/unassignments and notes. Check order, contents, atomicity and non-editability. |
-| 10. Alerts | Overdue list and navigation count; manager dismissal for the current cycle only. Check grace boundary, badge/list agreement and reappearance in a later cycle. |
+| 10. Alerts | FM-019 provides the manager-only overdue list and badge total, a configurable grace period, and dismissal for the current cycle. The navigation badge and alerts UI are pending. |
 
 ## Open decisions before dependent work
 
-- **Intervals and lifecycle:** fleet timezone, units, initial date/odometer baseline and grace default; effective due time versus reconciliation time; manual/repair records versus preventive cycles; interval edits and archive/restore while work is open; completion date and odometer when a newer reading exists; retries and duplicate completion behavior.
+- **Intervals and lifecycle:** fleet timezone, units, initial date/odometer baseline; effective due time versus reconciliation time; manual/repair records versus preventive cycles; interval edits and archive/restore while work is open; completion date and odometer when a newer reading exists; retries and duplicate completion behavior.
 - **Access:** transition and update matrix (including starts, completions and notes), removal of the last technician from booked/active work, and technician visibility for archived vehicles, dashboard, alerts and exports. Existing role restrictions in the README still apply.
-- **Reconciliation and alerts:** date-driven scheduling and catch-up on a sleeping host, per-cycle dismissal identity, and consistent badge/list filtering.
+- **Reconciliation and alerts:** verify catch-up on the chosen sleeping host and connect the alerts view and badge to the API.
 - **CSV and reporting:** identifier and duplicate-row policy, equal readings, replay, archived vehicles and file limits; reporting timezone, week start and partial weeks, Due/overdue overlap and multi-assignee counting.

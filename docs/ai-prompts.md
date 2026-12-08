@@ -371,3 +371,19 @@ I repeated the locked install, lint, typecheck, build, four smoke checks, and al
 ### What I corrected and how
 
 The first mounted test ran before the export route existed. After Hermes wired the route, the format and backpressure tests passed. A separate error-boundary test originally assumed MongoDB would reject the index hint against a view, but it returned the view successfully. Hermes changed the fixture to produce a real aggregate error. I also exercised the first-read error independently with a MongoDB principal that could read sessions and users but had no export collection grants.
+
+## FM-019 — Overdue grace and cycle dismissal
+
+### Prompt
+
+> Implement overdue alerts with snapshot-consistent totals and idempotent cycle dismissal per /home/radical/.local/state/fleet-maintenance/FM-019-context.md. Verify grace boundaries, concurrent dismissal, and reappearance next cycle, then commit locally.
+
+### What I got
+
+Hermes added the manager overdue list and dismissal endpoints. The list and badge count use one snapshot. Through the built API and restricted runtime role, I checked the exact grace boundary and one millisecond after it, archived and ineligible records, pagination, and simultaneous dismissal requests. All of the requests returned 204 and stored one dismissal. I booked, started, and completed the old record and verified that the next preventive cycle could raise a new alert.
+
+A clean Git snapshot passed the locked install, lint, typecheck, build, four smoke tests, and all 40 MongoDB checks with the authenticated fixture. I validated OpenAPI and confirmed the existing operation definitions and schemas were preserved. I refreshed the local Graphify index.
+
+### What I corrected and how
+
+Hermes hit HTTP 429 after its focused tests passed and before it committed. My first full run found an old test assertion that still expected the runtime role to be denied read access to the new dismissals collection. I removed that assertion and verified that the runtime role could read and insert dismissals while MongoDB still denied updates, deletes, and drops. I reran the full suite, completed the documentation, and committed Hermes's verified implementation locally.

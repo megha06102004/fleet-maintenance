@@ -115,3 +115,9 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** Stream one ordered aggregation with a vehicle left join, advance only when HTTP accepts data, and close the cursor when a download ends. Neutralize formula-like free text before CSV quoting.
 - **Rejected:** Loading all records before responding, dropping historical records with missing vehicles, or appending JSON after sending CSV bytes.
 - **Why:** Batching and backpressure bound memory. Historical records should remain visible, and a broken download must not appear to be a complete export. Spreadsheet protection changes the exported cell text, not the stored record.
+
+## Decision 20 — Dismiss alerts for one preventive cycle
+
+- **Chose:** Start with seven elapsed UTC days of grace and use a strict cutoff. Store a fleet-wide dismissal keyed by the preventive service-record ID.
+- **Rejected:** Starting grace at reconciliation time or suppressing future alerts by vehicle ID.
+- **Why:** Downtime should preserve the original due date. Each service cycle needs its own alert, and badge and list must agree when a dismissal overlaps a read.

@@ -2,6 +2,7 @@ import { Long, MongoClient, MongoServerError } from 'mongodb';
 import type { CreateCollectionOptions, Db } from 'mongodb';
 import { isDatabaseName } from './target.ts';
 import { activeIndex, activePreventive, cycleIndex } from '../services/due.ts';
+import { overdueIndex, overdueIndexFilter } from '../alerts/overdue.ts';
 
 const migrations = [
   { id: '001-users', apply: ensureUsers },
@@ -11,6 +12,7 @@ const migrations = [
   { id: '005-service-events', apply: ensureServiceEvents },
   { id: '006-service-records', apply: ensureServiceRecords },
   { id: '007-assignments', apply: ensureAssignments },
+  { id: '008-alert-dismissals', apply: ensureAlertDismissals },
 ];
 
 async function ensureCollection(db: Db, name: string, validation: CreateCollectionOptions) {
@@ -245,6 +247,20 @@ async function ensureAssignments(db: Db) {
     { key: { serviceRecordId: 1, technicianId: 1 }, name: 'assignments_record_technician_unique', unique: true },
     { key: { technicianId: 1, serviceRecordId: -1 }, name: 'assignments_technician_record' },
   ]);
+}
+
+async function ensureAlertDismissals(db: Db) {
+  await ensureCollection(db, 'alertDismissals', {
+    validator: { $jsonSchema: {
+      bsonType: 'object', additionalProperties: false, required: ['_id', 'actorId', 'dismissedAt'],
+      properties: { _id: { bsonType: 'objectId' }, actorId: { bsonType: 'objectId' }, dismissedAt: { bsonType: 'date' } },
+    } },
+    validationLevel: 'strict',
+    validationAction: 'error',
+  });
+  await db.collection('serviceRecords').createIndex({ dueAt: 1, _id: 1 }, {
+    name: overdueIndex, partialFilterExpression: overdueIndexFilter,
+  });
 }
 
 async function main() {

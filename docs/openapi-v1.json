@@ -476,6 +476,51 @@
         }
       }
     },
+    "/api/v1/alerts/overdue": {
+      "get": {
+        "operationId": "listOverdueAlerts",
+        "summary": "List fleet overdue alerts as a manager",
+        "description": "One snapshot for items and badge total. Includes undismissed preventive records still due on active vehicles only when now is strictly after dueAt plus the configured grace period (seven elapsed UTC days by default). Ordered by dueAt ascending then record ID ascending. An out-of-range page has no items but retains the total. Unknown or duplicate parameters are rejected; page and limit must use canonical unsigned decimal.",
+        "security": [{ "sessionCookie": [] }],
+        "parameters": [
+          { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 1000, "default": 1 } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 25 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Page of overdue alerts and the total before paging.",
+            "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OverdueAlertPage" } } }
+          },
+          "400": { "$ref": "#/components/responses/VehicleProblem", "description": "INVALID_ALERT_QUERY." },
+          "401": { "$ref": "#/components/responses/VehicleProblem", "description": "INVALID_SESSION." },
+          "403": { "$ref": "#/components/responses/VehicleProblem", "description": "FORBIDDEN." },
+          "500": { "$ref": "#/components/responses/VehicleProblem", "description": "INTERNAL_ERROR." },
+          "503": { "$ref": "#/components/responses/VehicleProblem", "description": "AUTH_UNAVAILABLE." }
+        }
+      }
+    },
+    "/api/v1/alerts/overdue/{serviceRecordId}/dismiss": {
+      "post": {
+        "operationId": "dismissOverdueAlert",
+        "summary": "Dismiss a preventive alert for this cycle as a manager",
+        "description": "Fleet-wide dismissal, not a service transition. Already-dismissed IDs return 204 even after booking or archive. A new preventive record starts a new cycle and does not inherit the dismissal. Requires the same-origin mutation header; no request body is needed.",
+        "security": [{ "sessionCookie": [] }],
+        "parameters": [
+          { "name": "serviceRecordId", "in": "path", "required": true, "schema": { "$ref": "#/components/schemas/VehicleId" } },
+          { "$ref": "#/components/parameters/FleetRequest" }
+        ],
+        "responses": {
+          "204": { "description": "Dismissed or already dismissed.", "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } } },
+          "400": { "$ref": "#/components/responses/VehicleProblem", "description": "INVALID_SERVICE_ID." },
+          "401": { "$ref": "#/components/responses/VehicleProblem", "description": "INVALID_SESSION." },
+          "403": { "$ref": "#/components/responses/VehicleProblem", "description": "FORBIDDEN or CSRF_REJECTED." },
+          "404": { "$ref": "#/components/responses/VehicleProblem", "description": "ALERT_NOT_FOUND: never dismissed and currently missing or ineligible." },
+          "500": { "$ref": "#/components/responses/VehicleProblem", "description": "INTERNAL_ERROR." },
+          "503": { "$ref": "#/components/responses/VehicleProblem", "description": "AUTH_UNAVAILABLE." }
+        }
+      }
+    },
     "/api/v1/health": {
       "get": {
         "operationId": "getHealth",
@@ -746,6 +791,26 @@
           "updated": { "type": "integer", "minimum": 0, "maximum": 250 },
           "unchanged": { "type": "integer", "minimum": 0, "maximum": 250 },
           "rejected": { "type": "integer", "minimum": 0, "maximum": 250 }
+        }
+      },
+      "OverdueAlertPage": {
+        "type": "object", "additionalProperties": false,
+        "required": ["items", "total", "page", "limit"],
+        "properties": {
+          "items": { "type": "array", "maxItems": 100, "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["serviceRecordId", "vehicleId", "registration", "dueAt", "overdueAt"],
+            "properties": {
+              "serviceRecordId": { "$ref": "#/components/schemas/VehicleId" },
+              "vehicleId": { "$ref": "#/components/schemas/VehicleId" },
+              "registration": { "type": "string" },
+              "dueAt": { "type": "string", "format": "date-time" },
+              "overdueAt": { "type": "string", "format": "date-time", "description": "UTC grace boundary; the alert is overdue strictly after this instant." }
+            }
+          } },
+          "total": { "type": "integer", "minimum": 0 },
+          "page": { "type": "integer", "minimum": 1, "maximum": 1000 },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 100 }
         }
       },
       "Problem": {

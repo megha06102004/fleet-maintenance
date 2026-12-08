@@ -94,7 +94,7 @@ FM-009 accepts an optional odometer on the existing manager PATCH. A higher read
 
 FM-010 adds `serviceEvents` and a store that appends only inside the caller's active MongoDB transaction. An inactive session is rejected before any write. The caller supplies the positive safe-integer sequence; the store does not allocate one with a count or maximum. Reads are scoped to one service record, optionally after a sequence, and limited to 100. Event details are a discriminated union: empty `created`, `statusChanged` with `from`/`to` of `due`, `booked`, `in_service`, or `completed`, assignment events with a technician ID, and a trimmed note of 1–2000 code points. A null actor is allowed only on `created`. There is no edit or delete function and no public timeline route. Status transition rules remain with the future service callers. [MongoDB transactions](https://www.mongodb.com/docs/drivers/node/current/crud/transactions/)
 
-The versioned runtime role `fleetRuntime` grants only `users` find, `sessions` find/insert/remove, `vehicles` find/insert/update, `odometerReadings` find/insert, `serviceEvents` find/insert, `serviceRecords` find/insert/update, and `assignments` find/insert/remove. It inherits no roles. Self-managed MongoDB applies that list with [`createRole`](https://www.mongodb.com/docs/manual/reference/command/createRole/) through the explicit CLI. Atlas custom roles use the same action list in the [Atlas UI or API](https://www.mongodb.com/docs/atlas/security-add-mongodb-roles/); this CLI is not an Atlas provisioner. The no-auth Compose fixture stays local development only. CI does not set `MONGODB_AUTH_TEST_URI`; the authenticated denial proof is an opt-in loopback replica-set check and removes its temporary user, role, and database without stopping either daemon.
+The versioned runtime role `fleetRuntime` grants only `users` find, `sessions` find/insert/remove, `vehicles` find/insert/update, `odometerReadings` find/insert, `serviceEvents` find/insert, `serviceRecords` find/insert/update, `assignments` find/insert/remove, and `alertDismissals` find/insert. It inherits no roles. Self-managed MongoDB applies that list with [`createRole`](https://www.mongodb.com/docs/manual/reference/command/createRole/) through the explicit CLI. Atlas custom roles use the same action list in the [Atlas UI or API](https://www.mongodb.com/docs/atlas/security-add-mongodb-roles/); this CLI is not an Atlas provisioner. The no-auth Compose fixture stays local development only. CI does not set `MONGODB_AUTH_TEST_URI`; the authenticated denial proof is an opt-in loopback replica-set check and removes its temporary user, role, and database without stopping either daemon.
 
 ## Manual service records
 
@@ -148,6 +148,14 @@ One indexed MongoDB aggregation projects the export fields and requests 50 recor
 
 CSV text preserves Unicode, commas, quotes, and embedded line breaks. Potential formula starts (including fullwidth variants and leading whitespace/control characters) and leading tab, CR, or LF are prefixed with an ASCII apostrophe before quoting. This changes the exported text only; some tools display the apostrophe literally, and spreadsheet behavior can vary, especially after re-saving. Import columns as text when exact spreadsheet handling matters.
 
+## Overdue alerts
+
+FM-019 adds manager-only overdue listing and dismissal. A preventive record that is still Due on an active vehicle qualifies strictly after its stored `dueAt` plus grace. `OVERDUE_GRACE_DAYS` accepts integers from 0 to 365 and defaults to seven elapsed UTC days. Late reconciliation uses the original due time. Manual records, archived vehicles, and missing vehicle links are excluded.
+
+The alert list and badge total use one MongoDB snapshot and the same dismissal filter. Ordering uses due time and then record ID. The dashboard can reuse the overdue selector before applying the alert dismissal filter, so dismissing an alert does not reduce the number of overdue vehicles.
+
+Dismissal inserts one fleet-wide record keyed by the preventive service-record ID. The transaction checks eligibility and leaves the service lifecycle and timeline intact. Retries return 204 and retain the first actor and timestamp, even after booking or archive. A later preventive cycle has a new record ID and can raise its own alert. Run the migration and reconcile the runtime role before enabling the new routes.
+
 ## Proposed next pieces
 
 Add identity, fleet, servicing, and reporting modules only as their behavior lands. Express will own validation and authorization; the client will never connect directly to MongoDB. The migration and integration suite use the official MongoDB Node.js driver, pinned at 7.10.0 in the API workspace.
@@ -165,4 +173,4 @@ Atlas Free plus a single Render Free web service is a candidate topology, not a 
 
 ## Scope boundaries
 
-FM-015 adds automatic preventive service records, not grace rules, alerts, a timeline API, frontend work, or deployment. The modular monolith avoids separate services and speculative caching so the core lifecycle and access rules can be proven first. Record stretch features and any cuts separately from deferred work.
+FM-019 completes the overdue-alert API. Dashboard, timeline endpoints, frontend workflows, and deployment are pending. The modular monolith avoids separate services and speculative caching so the core lifecycle and access rules can be proven first. Record stretch features and any cuts separately from deferred work.

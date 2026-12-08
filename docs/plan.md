@@ -23,7 +23,8 @@ The assignment's roughly 12 hours is a sizing guide, not an elapsed measurement.
 | FM-016: scoped service-record queries | Verify description search, filter intersections, sort order, pagination, and scoped totals. | Hermes and Codex verified filter intersections, deterministic ties, legacy cursors, and role-scoped totals. All 30 MongoDB checks passed with the authenticated runtime role enabled. |
 | FM-017: odometer CSV import | Verify bounded preflight, sequential partial success, retries, and atomic row rollback against MongoDB. | Hermes and Codex verified exact upload limits, independent row outcomes, audit rollback, and concurrent PATCH. All 33 MongoDB checks passed with the authenticated runtime role. |
 | FM-018: service-history export | Stream authorized history including archived and dangling records. | Hermes and Codex verified deterministic output, formula-like text escaping, backpressure, cursor cleanup, and failure before and after headers. All 37 MongoDB checks passed with the authenticated runtime role. |
-| Alerts and dashboard | Define grace and dismissal policy; test dismissal across cycles, reporting counts and sleeping-host recovery. | Planned |
+| FM-019: overdue alerts | Check grace boundaries, scoped dismissal, and consistent list and badge totals. | Hermes passed the focused tests. Codex verified 40 MongoDB checks with the restricted role and a later alert after real lifecycle completion. |
+| FM-020: dashboard | Verify fleet metrics, UTC week boundaries, and eight weeks of completions. | Planned |
 | End-to-end, seed and release | Verify the [ten goals](project-context.md), both demo roles, live URL and submission checklist; human decides publication. | Planned |
 
 ## Actual cuts and deferred work
@@ -59,3 +60,5 @@ FM-016 was estimated at 25–35 minutes for implementation and review. About 8 m
 FM-017 was estimated at 25–35 minutes. The initial Hermes run ended after about three minutes at the provider limit. The resumed implementation and independent verification took about seven minutes, excluding the pause between runs.
 
 FM-018 was estimated at 25–35 minutes. About 8 minutes elapsed from the Hermes handoff through independent verification.
+
+FM-019 was estimated at 25–35 minutes. Hermes passed the focused tests before the provider limit interrupted its run. Independent verification and documentation resumed in the next session.

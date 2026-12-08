@@ -23,6 +23,7 @@ const grants = {
   serviceEvents: ['find', 'insert'],
   serviceRecords: ['find', 'insert', 'update'],
   assignments: ['find', 'insert', 'remove'],
+  alertDismissals: ['find', 'insert'],
 };
 
 test('runtime role lists only the collection actions the application uses', async () => {
@@ -132,7 +133,6 @@ test('authenticated runtime principal can append timeline events but not edit th
     await assertDenied(scoped.collection('serviceEvents').deleteOne({ serviceRecordId: recordId }));
     await assertDenied(scoped.collection('serviceEvents').drop());
     await assertDenied(scoped.dropDatabase());
-    await assertDenied(scoped.collection('alertDismissals').findOne({}));
     const assignmentId = new ObjectId();
     await scoped.collection('assignments').insertOne({
       _id: assignmentId, serviceRecordId: recordId, technicianId: actorId, assignedAt: at,
@@ -177,6 +177,25 @@ test('authenticated runtime principal can append timeline events but not edit th
       });
       assert.equal(csv.status, 200);
       assert.match(await csv.text(), new RegExp(`${serviceId},${vehicleId},"AUTH 1","changed",due,`));
+      const alertUrl = `http://127.0.0.1:${port}/api/v1/alerts/overdue`;
+      const headers = { Cookie: `${sessionCookieName}=${token}` };
+      const list = async () => {
+        const response = await fetch(alertUrl, { headers, signal: AbortSignal.timeout(8000) });
+        assert.equal(response.status, 200);
+        return response.json();
+      };
+      const before = await list();
+      assert.ok(before.items.some((row) => row.serviceRecordId === String(preventive._id)));
+      const dismissal = await fetch(`${alertUrl}/${preventive._id}/dismiss`, {
+        method: 'POST', headers: { ...headers, 'X-Fleet-Request': '1' }, signal: AbortSignal.timeout(8000),
+      });
+      assert.equal(dismissal.status, 204);
+      assert.equal((await list()).total, before.total - 1);
+      const filter = { _id: preventive._id };
+      assert.deepEqual((await scoped.collection('alertDismissals').findOne(filter)).actorId, managerId);
+      await assertDenied(scoped.collection('alertDismissals').updateOne(filter, { $set: { actorId } }));
+      await assertDenied(scoped.collection('alertDismissals').deleteOne(filter));
+      await assertDenied(scoped.collection('alertDismissals').drop());
     } finally {
       await closeHttp(server);
     }

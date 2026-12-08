@@ -1,11 +1,14 @@
 import { MongoClient } from 'mongodb';
 import type { Db } from 'mongodb';
 import { isDatabaseName } from '../db/target.ts';
+import { configuredOverduePolicy } from '../alerts/policy.ts';
+import type { OverduePolicy } from '../alerts/policy.ts';
 
 export interface AuthDependencies {
   db: Db;
   origin: string;
   secure: boolean;
+  overdue?: OverduePolicy;
 }
 
 export function createAuthRuntime(env = process.env) {
@@ -15,6 +18,7 @@ export function createAuthRuntime(env = process.env) {
     throw new Error('Set APP_ORIGIN, MONGODB_URI and an explicit non-system MONGODB_DATABASE together.');
   }
 
+  const overdue = configuredOverduePolicy(env.OVERDUE_GRACE_DAYS);
   let url: URL;
   try {
     url = new URL(origin);
@@ -37,6 +41,6 @@ export function createAuthRuntime(env = process.env) {
     throw new Error('MONGODB_URI is not a valid MongoDB connection string.');
   }
   // The driver opens the pool on demand. Liveness never waits for MongoDB.
-  const deps: AuthDependencies = { db: client.db(name), origin, secure };
+  const deps: AuthDependencies = { db: client.db(name), origin, secure, overdue };
   return { deps, close: () => client.close() };
 }

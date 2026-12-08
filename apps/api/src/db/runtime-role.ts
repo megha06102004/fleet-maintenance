@@ -11,6 +11,7 @@ const grants = [
   ['serviceEvents', ['find', 'insert']],
   ['serviceRecords', ['find', 'insert', 'update']],
   ['assignments', ['find', 'insert', 'remove']],
+  ['alertDismissals', ['find', 'insert']],
 ] as const;
 
 export function runtimeRoleDefinition(database: string) {
