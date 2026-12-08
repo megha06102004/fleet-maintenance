@@ -112,11 +112,17 @@ FM-013 exposes only two lifecycle actions: a manager books Due → Booked with a
 
 The state machine predicates on both status and version. Booking preserves existing assignments and adds the selected technician only if absent. A new assignment and its event take the next version, followed by the status event; both share the database update timestamp and commit with the schedule and record. Starting shares the same version fence as unassignment, so a transient conflict retries against current membership. The runtime grants are unchanged. Completion, baselines, and automatic scheduling remain out of scope.
 
+## Service completion
+
+FM-014 permits only a currently assigned technician to complete an In Service record. Completion takes an actual UTC instant (not in the future) and a safe nonnegative odometer. Neither baseline can regress; equal values are allowed for distinct records. The schedule is not a lower bound on actual completion time.
+
+One snapshot transaction checks the assignment, writes the vehicle's internal date and mileage baselines, advances the version-guarded service record, and appends its status event. The vehicle write conflicts with concurrent completions and odometer edits; retries recheck the baselines and current reading. An older service reading never lowers the current odometer. A higher reading appends `service_completion` with the actual completion time as `effectiveAt` and the vehicle write time as `recordedAt`. No backfill, scheduler, or runtime privilege change is included.
+
 ## Proposed next pieces
 
 Add identity, fleet, servicing, and reporting modules only as their behavior lands. Express will own validation and authorization; the client will never connect directly to MongoDB. The migration and integration suite use the official MongoDB Node.js driver, pinned at 7.10.0 in the API workspace.
 
-MongoDB now persists sessions, vehicles, odometer readings, service timeline events, manual service records, and technician assignments. Completion and other lifecycle transitions remain proposed. Apply the same authorization scope to details, lists, totals, timelines, and other role-visible projections. Check mileage on accepted writes and make date reconciliation bounded, idempotent, and callable on startup or on demand. Preserve effective due time across downtime; a separately deployed worker is an option only if a sleeping host cannot meet the agreed timing requirement.
+MongoDB now persists sessions, vehicles, odometer readings, service timeline events, manual service records, and technician assignments. Automatic due calculation remains proposed. Apply the same authorization scope to details, lists, totals, timelines, and other role-visible projections. Check mileage on accepted writes and make date reconciliation bounded, idempotent, and callable on startup or on demand. Preserve effective due time across downtime; a separately deployed worker is an option only if a sleeping host cannot meet the agreed timing requirement.
 
 Atlas Free plus a single Render Free web service is a candidate topology, not a deployment decision. Check runtime compatibility, transaction support, scoped database roles, and wake behavior before provisioning. Report cold-start behavior separately from steady-state performance.
 
@@ -129,4 +135,4 @@ Atlas Free plus a single Render Free web service is a candidate topology, not a 
 
 ## Scope boundaries
 
-FM-013 adds guarded booking and start, but does not add completion, baseline resets, automated scheduling, a timeline API, frontend work, or deployment. The modular monolith avoids separate services and speculative caching so the core lifecycle and access rules can be proven first. Record stretch features and any cuts separately from deferred work.
+FM-014 completes the guarded lifecycle and resets the service baselines, but does not add automated scheduling, a timeline API, frontend work, or deployment. The modular monolith avoids separate services and speculative caching so the core lifecycle and access rules can be proven first. Record stretch features and any cuts separately from deferred work.

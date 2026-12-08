@@ -18,7 +18,7 @@ The assignment's roughly 12 hours is a sizing guide, not an elapsed measurement.
 | FM-011: service creation and vehicle history | Add a manager create and paged history with one transactional audit event before assignments and transitions. | Hermes verified role enforcement, archived-vehicle history, mounted-route error codes, and record/event rollback on MongoDB 8.0.38. |
 | FM-012: technician assignments | Add a unique technician-record relation, scoped visibility, and version-guarded description edits. | Hermes and Codex verified concurrent retries, stale edit rejection after unassignment, transactional rollback, and both resume regressions. The clean suite passed all 21 MongoDB checks with the authenticated fixture. |
 | FM-013: booking and start | Add manager booking and assigned-technician start as two explicit lifecycle transitions. | Hermes and Codex verified atomic booking, rollback, illegal transitions, and start retry after unassignment. The clean suite passed all 22 MongoDB checks with the authenticated fixture enabled. |
-| Service completion | Needs agreed completion permissions and service baselines; verify atomic completion. | Planned |
+| FM-014: service completion | Complete assigned work and atomically reset both vehicle service baselines. | Hermes and Codex verified rollback, concurrent completion conflicts, and preservation of newer odometer readings. The clean run passed 22 MongoDB checks with the authenticated fixture. |
 | Search, filters and CSV | Needs stable service shape and viewer scope; verify paging, totals, CSV partial success and export access. | Planned |
 | Due reconciliation, alerts and dashboard | Needs lifecycle and alert policy; test both thresholds, dismissal across cycles, reporting counts and sleeping-host recovery. | Planned |
 | End-to-end, seed and release | Verify the [ten goals](project-context.md), both demo roles, live URL and submission checklist; human decides publication. | Planned |
@@ -46,3 +46,5 @@ FM-011 was estimated at 20–30 minutes for implementation and independent revie
 FM-012 was estimated at 25–35 minutes. About 13 minutes elapsed across the initial worker run and the resumed implementation and review, excluding the pause for the model switch. No time-driven cuts were made.
 
 FM-013 was estimated at 20–30 minutes. The Hermes run lasted about 10 minutes before it hit the provider limit. Codex verified the staged implementation separately. No time-driven cuts were made.
+
+FM-014 was estimated at 25–35 minutes. About 7 minutes elapsed from Hermes handoff through independent verification.

@@ -14,7 +14,7 @@ export function allows(actor: Actor, action: string): boolean {
 export function serviceScope(actor: Actor, action: string): ServiceScope {
   if (actor?.id instanceof ObjectId) {
     if (actor.role === 'manager' && action === 'service:read') return { kind: 'all' };
-    if (actor.role === 'technician' && (action === 'service:read' || action === 'service:edit-description' || action === 'service:start')) {
+    if (actor.role === 'technician' && (action === 'service:read' || action === 'service:edit-description' || action === 'service:start' || action === 'service:complete')) {
       return { kind: 'assigned', technicianId: actor.id };
     }
   }

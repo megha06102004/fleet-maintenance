@@ -9,11 +9,11 @@ import { allows, serviceScope } from '../authz/policy.ts';
 import { jsonInputError, parseJson, requireJson } from '../http-json.ts';
 import { assignTechnician, editAssignedDescription, listAssignments, listScopedServiceRecords, publicAssignment, readVisibleServiceRecord, unassignTechnician } from './assignments.ts';
 import { transitionServiceRecord } from './lifecycle.ts';
-import { bookingInput, createServiceRecord, editServiceDescription, historyOptions, parseServiceRecordId } from './model.ts';
+import { bookingInput, completionInput, createServiceRecord, editServiceDescription, historyOptions, parseServiceRecordId } from './model.ts';
 import { createManualServiceRecord, listVehicleServiceRecords, publicServiceRecord } from './records.ts';
 
 function serviceErrors(
-  invalidBody: 'INVALID_SERVICE' | 'INVALID_SERVICE_QUERY' | 'INVALID_BOOKING',
+  invalidBody: 'INVALID_SERVICE' | 'INVALID_SERVICE_QUERY' | 'INVALID_BOOKING' | 'INVALID_COMPLETION',
   invalidPath: 'INVALID_SERVICE_ID' | 'INVALID_VEHICLE_ID',
 ): ErrorRequestHandler {
   return (error: unknown, _request, response, next) => {
@@ -158,6 +158,21 @@ export function createServiceRecordsRouter(deps?: AuthDependencies) {
     if (result.problem) return problem(response, result.problem);
     response.json(publicServiceRecord(result.record));
   });
+  router.post('/:id/complete', withPrincipal(deps, (principal, _req, res, next) => {
+    if (serviceScope(principal, 'service:complete').kind !== 'assigned') return problem(res, 'FORBIDDEN');
+    next();
+  }), csrf, requireJson, parseJson, async (request: Request, response: Response) => {
+    const id = parseServiceRecordId(request.params.id);
+    if (!id) return problem(response, 'INVALID_SERVICE_ID');
+    const input = completionInput.safeParse(request.body);
+    if (!input.success) return problem(response, 'INVALID_COMPLETION');
+    if (!deps) throw new Error('Service storage is unavailable');
+    const result = await transitionServiceRecord(deps.db, {
+      action: 'complete', serviceRecordId: id, actorId: authenticatedPrincipal(response).id, ...input.data,
+    });
+    if (result.problem) return problem(response, result.problem);
+    response.json(publicServiceRecord(result.record));
+  }, serviceErrors('INVALID_COMPLETION', 'INVALID_SERVICE_ID'));
   router.use(serviceErrors('INVALID_SERVICE', 'INVALID_SERVICE_ID'));
   return router;
 }

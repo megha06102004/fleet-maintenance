@@ -86,7 +86,11 @@ async function ensureVehicles(db: Db) {
     updatedAt: { bsonType: 'date' },
   };
   await ensureCollection(db, 'vehicles', {
-    validator: { $jsonSchema: { bsonType: 'object', required: Object.keys(properties), properties } },
+    validator: { $jsonSchema: {
+      bsonType: 'object', required: Object.keys(properties),
+      properties: { ...properties, baselineAt: { bsonType: 'date' }, baselineOdometer: properties.odometer },
+      dependencies: { baselineAt: ['baselineOdometer'], baselineOdometer: ['baselineAt'] },
+    } },
     validationLevel: 'strict',
     validationAction: 'error',
   });
@@ -104,7 +108,7 @@ async function ensureOdometerReadings(db: Db) {
     actorId: { bsonType: 'objectId' },
     recordedAt: { bsonType: 'date' },
     effectiveAt: { bsonType: 'date' },
-    source: { bsonType: 'string', enum: ['initial', 'manual'] },
+    source: { bsonType: 'string', enum: ['initial', 'manual', 'service_completion'] },
   };
   await ensureCollection(db, 'odometerReadings', {
     validator: { $jsonSchema: { bsonType: 'object', additionalProperties: false, required: Object.keys(properties), properties } },
@@ -200,7 +204,11 @@ async function ensureServiceRecords(db: Db) {
   await ensureCollection(db, 'serviceRecords', {
     validator: { $jsonSchema: {
       bsonType: 'object', additionalProperties: false, required: Object.keys(properties),
-      properties: { ...properties, scheduledAt: { bsonType: 'date' } },
+      properties: {
+        ...properties, scheduledAt: { bsonType: 'date' }, completedAt: { bsonType: 'date' },
+        completedOdometer: { bsonType: 'long', minimum: 0, maximum: Long.fromNumber(Number.MAX_SAFE_INTEGER) },
+      },
+      dependencies: { completedAt: ['completedOdometer'], completedOdometer: ['completedAt'] },
     } },
     validationLevel: 'strict',
     validationAction: 'error',

@@ -41,6 +41,8 @@ export interface VehicleDocument {
   make: string;
   model: string;
   odometer: Long | number;
+  baselineAt?: Date;
+  baselineOdometer?: Long | number;
   intervalDays: Int32 | number;
   intervalDistance: Long | number;
   archivedAt: Date | null;

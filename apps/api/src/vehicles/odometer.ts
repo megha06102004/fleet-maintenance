@@ -14,7 +14,7 @@ export interface OdometerReading {
   actorId: ObjectId;
   recordedAt: Date;
   effectiveAt: Date;
-  source: 'initial' | 'manual';
+  source: 'initial' | 'manual' | 'service_completion';
 }
 
 type Metadata = Partial<Omit<VehicleDocument, 'odometer' | 'archivedAt' | 'createdAt' | 'updatedAt'>>;
@@ -41,6 +41,36 @@ export async function createVehicleWithReading(db: Db, document: VehicleDocument
     }, { session });
     return { ...document, _id: insertedId };
   });
+}
+
+export async function resetServiceBaselines(db: Db, session: ClientSession, input: {
+  vehicleId: ObjectId;
+  actorId: ObjectId;
+  completedAt: Date;
+  completedOdometer: Long;
+}) {
+  if (!session.inTransaction()) throw new TypeError('Baseline reset requires an active transaction');
+  const vehicles = db.collection<VehicleDocument>('vehicles');
+  const current = await vehicles.findOne({ _id: input.vehicleId }, { session });
+  if (!current) return 'VEHICLE_NOT_FOUND' as const;
+  if (current.baselineAt && input.completedAt < current.baselineAt) return 'COMPLETION_DATE_REGRESSION' as const;
+  if (current.baselineOdometer !== undefined && input.completedOdometer.lessThan(asLong(current.baselineOdometer))) {
+    return 'COMPLETION_ODOMETER_REGRESSION' as const;
+  }
+  // Writing the same row as manual increments and other completions makes a stale snapshot retry.
+  const updated = await vehicles.findOneAndUpdate({ _id: input.vehicleId }, {
+    $set: { baselineAt: input.completedAt, baselineOdometer: input.completedOdometer },
+    $max: { odometer: input.completedOdometer },
+    $currentDate: { updatedAt: true },
+  }, { returnDocument: 'after', session });
+  if (!updated) throw new Error('Vehicle disappeared during baseline reset');
+  if (input.completedOdometer.greaterThan(asLong(current.odometer))) {
+    await db.collection<OdometerReading>('odometerReadings').insertOne({
+      vehicleId: input.vehicleId, value: input.completedOdometer, actorId: input.actorId,
+      recordedAt: updated.updatedAt, effectiveAt: input.completedAt, source: 'service_completion',
+    }, { session });
+  }
+  return null;
 }
 
 export async function applyOdometerPatch(db: Db, input: {

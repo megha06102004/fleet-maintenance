@@ -1,4 +1,4 @@
-import { Int32, ObjectId } from 'mongodb';
+import { Int32, Long, ObjectId } from 'mongodb';
 import type { ClientSession, Db, TransactionOptions, WithId } from 'mongodb';
 import { appendServiceEvent } from '../timeline/events.ts';
 import type { ServiceStatus } from '../timeline/events.ts';
@@ -14,6 +14,8 @@ export interface ServiceRecordDocument {
   description: string;
   status: ServiceStatus;
   scheduledAt?: Date;
+  completedAt?: Date;
+  completedOdometer?: Long | number;
   version: Int32 | number;
   createdAt: Date;
   updatedAt: Date;
@@ -69,7 +71,7 @@ export async function advanceRecord(
   session: ClientSession,
   id: ObjectId,
   version: Int32 | number,
-  changes?: Partial<Pick<ServiceRecordDocument, 'description' | 'status' | 'scheduledAt'>>,
+  changes?: Partial<Pick<ServiceRecordDocument, 'description' | 'status' | 'scheduledAt' | 'completedAt' | 'completedOdometer'>>,
   transition?: { from: ServiceStatus; steps: 1 | 2 },
 ) {
   // Assignments, description edits and transitions all write the same version fence.
@@ -89,6 +91,10 @@ export function publicServiceRecord(row: WithId<ServiceRecordDocument>) {
     description: row.description,
     status: row.status,
     ...(row.scheduledAt ? { scheduledAt: row.scheduledAt.toISOString() } : {}),
+    ...(row.completedAt ? { completedAt: row.completedAt.toISOString() } : {}),
+    ...(row.completedOdometer !== undefined ? {
+      completedOdometer: Long.isLong(row.completedOdometer) ? row.completedOdometer.toNumber() : row.completedOdometer,
+    } : {}),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

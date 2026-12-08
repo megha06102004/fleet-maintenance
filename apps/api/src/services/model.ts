@@ -5,10 +5,15 @@ const objectId = z.string().length(24).regex(/^[a-f0-9]+$/i);
 const description = z.string().trim().refine((value) => [...value].length >= 1 && [...value].length <= 2000);
 export const createServiceRecord = z.strictObject({ vehicleId: objectId, description });
 export const editServiceDescription = z.strictObject({ description });
+const utcInstant = z.iso.datetime().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$(?![\s\S])/)
+  .transform((value) => new Date(value));
 export const bookingInput = z.strictObject({
-  scheduledAt: z.iso.datetime().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$(?![\s\S])/)
-    .transform((value) => new Date(value)),
+  scheduledAt: utcInstant,
   technicianId: objectId.transform((value) => new ObjectId(value)),
+});
+export const completionInput = z.strictObject({
+  completedAt: utcInstant,
+  completedOdometer: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
 });
 
 const historyQuery = z.strictObject({

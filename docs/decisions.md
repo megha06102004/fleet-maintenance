@@ -85,3 +85,9 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** A manager can book only Due records; a currently assigned technician can start only scheduled Booked records. Booking keeps existing assignments and adds the selected technician when needed.
 - **Rejected:** Generic status edits, manager start, and automatic rescheduling when the last technician is removed.
 - **Why:** Dedicated actions make authorization and illegal moves explicit. The shared version fence orders start against unassignment and preserves the audit trail. Completion permissions, baselines, and active-work removal policy are still open.
+
+## Decision 15 — Preserve current odometer while resetting service baselines
+
+- **Chose:** Let an assigned technician complete In Service work, resetting both baselines in the same transaction as the completion and audit event. A completion increases the current odometer only when its reading is higher.
+- **Rejected:** Overwriting the current odometer with the service reading or backfilling baselines on older vehicles.
+- **Why:** Actual completion can precede a newer reading. Retrying against the same vehicle row prevents either baseline from regressing under concurrent completions without discarding newer mileage.

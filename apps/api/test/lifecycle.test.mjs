@@ -195,6 +195,98 @@ test('booking and start commit only legal, authorized transitions', { timeout: 4
     await reject(await start(legacy), 409, 'START_SCHEDULE_REQUIRED');
     assert.deepEqual(await stored(legacy), legacyBefore);
 
+    const complete = (recordId, data, opts = {}) => call(`${base}/${recordId}/complete`, {
+      method: 'POST', cookie: tech.cookie, data, ...opts,
+    });
+    const completedAt = '2025-01-01T00:00:00.000Z';
+    const completion = { completedAt, completedOdometer: 10 };
+    const vehiclePath = `/api/v1/vehicles/${vehicleId}`;
+    const vehicleDoc = () => db.collection('vehicles').findOne({ _id: new ObjectId(vehicleId) });
+    const readings = () => db.collection('odometerReadings').find({ vehicleId: new ObjectId(vehicleId) }).sort({ _id: 1 }).toArray();
+    assert.equal((await call(vehiclePath, { method: 'PATCH', cookie: manager.cookie, data: { odometer: 20 } })).status, 200);
+    const existingReadings = await readings();
+    const completions = await Promise.all([complete(id, completion), complete(id, completion)]);
+    assert.deepEqual(completions.map(({ status }) => status).sort(), [200, 409]);
+    await reject(completions.find(({ status }) => status === 409), 409, 'COMPLETION_STATE_CONFLICT');
+    const completed = await completions.find(({ status }) => status === 200).json();
+    assert.equal(completed.status, 'completed');
+    assert.equal(completed.completedAt, completedAt);
+    assert.equal(completed.completedOdometer, 10);
+    const preserved = await vehicleDoc();
+    assert.equal(preserved.odometer, 20);
+    assert.equal(preserved.baselineOdometer, 10);
+    assert.deepEqual(preserved.baselineAt, new Date(completedAt));
+    assert.deepEqual(await readings(), existingReadings);
+    const completionEvents = await timeline(id);
+    assert.equal(completionEvents.length, 6);
+    assert.equal(completionEvents[5].sequence, (await stored(id)).version);
+    assert.deepEqual(completionEvents[5].details, { from: 'in_service', to: 'completed' });
+    assert.equal(String(completionEvents[5].actorId), tech.id);
+    assert.equal(completionEvents[5].occurredAt.toISOString(), completed.updatedAt);
+
+    const running = async () => {
+      const recordId = await create();
+      assert.equal((await book(recordId)).status, 200);
+      assert.equal((await start(recordId)).status, 200);
+      return recordId;
+    };
+    const advance = preassigned;
+    const next = { completedAt: '2025-02-01T00:00:00.000Z', completedOdometer: 30 };
+    await reject(await complete(advance, next, { cookie: manager.cookie }), 403, 'FORBIDDEN');
+    await reject(await complete(advance, next, { cookie: other.cookie }), 404, 'SERVICE_NOT_FOUND');
+    await reject(await complete(String(new ObjectId()), next), 404, 'SERVICE_NOT_FOUND');
+    await reject(await complete(advance, next, { cookie: revoked.cookie }), 401, 'INVALID_SESSION');
+    await reject(await complete(advance, next, { headers: {} }), 403, 'CSRF_REJECTED');
+    await reject(await complete(legacy, next), 409, 'COMPLETION_STATE_CONFLICT');
+    await reject(await malformed(`${base}/${advance}/complete`, 'POST', tech.cookie), 400, 'INVALID_COMPLETION');
+    for (const value of [-1, 1.5, Number.MAX_SAFE_INTEGER + 1, '30']) {
+      await reject(await complete(advance, { ...next, completedOdometer: value }), 400, 'INVALID_COMPLETION');
+    }
+    await reject(await complete(advance, { ...next, completedAt: '2025-02-30T00:00:00Z' }), 400, 'INVALID_COMPLETION');
+    await reject(await complete(advance, { ...next, completedAt: '9999-01-01T00:00:00Z' }), 400, 'COMPLETION_IN_FUTURE');
+    await reject(await complete(advance, { ...next, completedAt: '2024-12-31T00:00:00Z' }), 409, 'COMPLETION_DATE_REGRESSION');
+    await reject(await complete(advance, { ...next, completedOdometer: 9 }), 409, 'COMPLETION_ODOMETER_REGRESSION');
+    assert.deepEqual(await vehicleDoc(), preserved);
+    assert.equal((await stored(advance)).status, 'in_service');
+
+    assert.equal((await complete(advance, next)).status, 200);
+    const advanced = await vehicleDoc();
+    assert.equal(advanced.odometer, 30);
+    assert.equal(advanced.baselineOdometer, 30);
+    assert.deepEqual(advanced.baselineAt, new Date(next.completedAt));
+    const newReadings = (await readings()).filter((row) => row.source === 'service_completion');
+    assert.equal(newReadings.length, 1);
+    assert.equal(newReadings[0].value, 30);
+    assert.equal(String(newReadings[0].actorId), tech.id);
+    assert.deepEqual(newReadings[0].effectiveAt, new Date(next.completedAt));
+    assert.deepEqual(newReadings[0].recordedAt, advanced.updatedAt);
+    assert.equal((await complete(await running(), next)).status, 200);
+    assert.equal((await readings()).filter((row) => row.source === 'service_completion').length, 1);
+
+    const contenders = [await running(), await running()];
+    const proposals = [
+      { completedAt: '2025-03-01T00:00:00.000Z', completedOdometer: 50 },
+      { completedAt: '2025-04-01T00:00:00.000Z', completedOdometer: 40 },
+    ];
+    const race = await Promise.all(contenders.map((recordId, i) => complete(recordId, proposals[i])));
+    assert.deepEqual(race.map(({ status }) => status).sort(), [200, 409]);
+    const winner = race.findIndex(({ status }) => status === 200);
+    await reject(race[1 - winner], 409, winner === 0 ? 'COMPLETION_ODOMETER_REGRESSION' : 'COMPLETION_DATE_REGRESSION');
+    const settled = await vehicleDoc();
+    assert.equal(settled.baselineOdometer, proposals[winner].completedOdometer);
+    assert.equal(settled.odometer, settled.baselineOdometer);
+    assert.equal(settled.baselineAt.toISOString(), proposals[winner].completedAt);
+    assert.equal((await stored(contenders[1 - winner])).status, 'in_service');
+    await migrate();
+    const detail = await call(`${base}/${id}`, { cookie: tech.cookie });
+    assert.equal(detail.status, 200);
+    assert.deepEqual(await detail.json(), completed);
+
+    const completionRollback = await running();
+    const serviceBefore = await stored(completionRollback);
+    const vehicleBefore = await vehicleDoc();
+    const readingsBefore = await readings();
+    const timelineBefore = await timeline(completionRollback);
     const rollback = await create();
     const before = await stored(rollback);
     const beforeEvents = await timeline(rollback);
@@ -204,6 +296,11 @@ test('booking and start commit only legal, authorized transitions', { timeout: 4
     assert.deepEqual(await stored(rollback), before);
     assert.deepEqual(await timeline(rollback), beforeEvents);
     assert.deepEqual(await pairs(rollback), []);
+    await reject(await complete(completionRollback, { completedAt: '2025-05-01T00:00:00Z', completedOdometer: 60 }), 500, 'INTERNAL_ERROR');
+    assert.deepEqual(await stored(completionRollback), serviceBefore);
+    assert.deepEqual(await vehicleDoc(), vehicleBefore);
+    assert.deepEqual(await readings(), readingsBefore);
+    assert.deepEqual(await timeline(completionRollback), timelineBefore);
   } finally {
     try {
       if (listener) await closeHttp(listener.server);

@@ -26,6 +26,11 @@ const problems = {
   INVALID_START: [400, 'Bad Request', 'Start does not accept a request body.'],
   BOOKING_STATE_CONFLICT: [409, 'Conflict', 'Only a Due service record may be booked.'],
   START_STATE_CONFLICT: [409, 'Conflict', 'Only a Booked service record may be started.'],
+  INVALID_COMPLETION: [400, 'Bad Request', 'Provide a completed UTC instant and a nonnegative safe odometer integer.'],
+  COMPLETION_IN_FUTURE: [400, 'Bad Request', 'The completion time cannot be in the future.'],
+  COMPLETION_STATE_CONFLICT: [409, 'Conflict', 'Only an In Service record may be completed.'],
+  COMPLETION_DATE_REGRESSION: [409, 'Conflict', 'The completion time cannot precede the last service baseline.'],
+  COMPLETION_ODOMETER_REGRESSION: [409, 'Conflict', 'The completion odometer cannot be below the last service baseline.'],
   START_SCHEDULE_REQUIRED: [409, 'Conflict', 'A Booked service record must have a valid schedule before it can be started.'],
 } as const;
 

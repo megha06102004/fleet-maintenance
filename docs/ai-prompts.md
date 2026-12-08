@@ -287,3 +287,19 @@ Hermes added manager booking and assigned-technician start. Booking commits the 
 ### What I corrected and how
 
 I reproduced a booking request with malformed JSON that returned the service creation error. I asked Hermes to give booking a route-local error mapper. I verified that booking now returns `INVALID_BOOKING` and that create and edit still return `INVALID_SERVICE` for malformed JSON. I validated the OpenAPI document and confirmed that its existing route declarations stayed intact. I refreshed Graphify and checked the lifecycle module was indexed. Hermes hit HTTP 429 after staging its changes. I matched the staged tree to the independently verified snapshot and made the local commit.
+
+## FM-014 — Atomic service completion
+
+### Prompt
+
+> Implement version-guarded service completion and atomic baseline reset per /home/radical/.local/state/fleet-maintenance/FM-014-context.md. Verify rollback, concurrent completions, and preservation of newer odometer readings, then commit locally.
+
+### What I got
+
+Hermes added completion for assigned technicians. I independently verified that an older service reading resets the maintenance baselines while preserving the newer current odometer. A completion that advances the odometer adds a reading with the service time and technician. Concurrent requests for the same record produced one completion, and concurrent completions for the same vehicle preserved the newer baselines.
+
+I forced the status-event insert to fail and verified that the service record, both baselines, current odometer, and reading history stayed intact. The restricted MongoDB role passed through the built API. The clean snapshot passed lint, typecheck, build, four HTTP smoke checks, all 22 MongoDB checks, and OpenAPI validation. I verified that Graphify indexed the lifecycle code locally.
+
+### What I corrected and how
+
+The first mounted test received two 404 responses because the completion route had not been wired. Once Hermes added the route and tested it with the assigned technician, the same-record race returned one 200 and one 409. I repeated that race through the built API.
