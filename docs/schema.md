@@ -38,4 +38,6 @@ Store current odometer and the last completed-service baselines on `vehicles` fo
 
 ## 100× hypothesis, not a measurement
 
-Scoped description search plus filtered totals and sort/paging, followed by dashboard aggregations, are likely pressure points as records/events grow. Test representative 1× and 100× data with `explain("executionStats")` and p95/failure rates. Compare equality–sort–range index candidates, measure keys and documents examined, and consider keyset pagination for deep pages if the UI contract permits. Measure before caching; any cache needs explicit authorization, invalidation, and staleness rules.
+FM-016 adds no stored fields, indexes, or grants. Query mode uses service-record fields and assignment existence checks against the current relationships.
+
+Scoped description search plus filtered totals and sort/paging, followed by dashboard aggregations, are likely pressure points as records/events grow. Test representative 1× and 100× data with `explain("executionStats")` and p95/failure rates. Compare equality–sort–range index candidates, measure keys and documents examined, and consider keyset pagination for deep pages if the UI contract permits. Measure before caching; any cache needs explicit authorization, invalidation, and staleness rules. Verify the service-list sort on the eventual demo dataset because Atlas Free ignores `allowDiskUse`. [Atlas Free cluster limits](https://www.mongodb.com/docs/atlas/reference/free-shared-limitations/)

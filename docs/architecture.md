@@ -126,6 +126,14 @@ An accepted manual increase appends the reading and reconciles in the same trans
 
 The configured production server checks a page of up to 50 active vehicles at startup and schedules the next page 30 seconds after the current page finishes. Its unreferenced timer does not overlap work and stops on shutdown. Sweeps advance by vehicle ID and wrap; row failures are revisited on the next sweep and page failures on the next tick. Each process has its own cursor; MongoDB prevents duplicate effects. Date discovery can lag a sweep or an outage, but date due time is the actual threshold (elapsed UTC 24-hour days). Mileage uses the earliest qualifying accepted observation since the baseline, or reconciliation's observation time when no such evidence exists. The earlier signal wins. Current intervals are evaluated against available history; this is not a reconstruction of past settings or readings. Stored `dueAt` does not change.
 
+## Service-record search and pagination
+
+FM-016 extends `GET /api/v1/service-records` without changing the legacy cursor mode. With only `limit` and `after`, or no parameters, the endpoint still returns `{items,nextCursor}` in descending record ID order. Search, filters, sort options, or `page` opt into `{items,total,page,limit}` and cannot be combined with `after`. Authentication and role scope precede query validation. Vehicle history and assignment roster keep their existing contracts.
+
+MongoDB applies literal, case-insensitive description matching and intersects the vehicle, status, and technician filters. Managers can list archived vehicle history. For technicians, a bounded assignment existence lookup binds the ID from the session; an optional technician filter only narrows those results. The aggregation starts from one row per service record and never projects a roster. A single snapshot stream feeds both page and count, so an out-of-range page still returns the matching scoped total.
+
+Query pages default to last update descending. Status sort follows lifecycle order; records without a schedule sort last in either direction. Descending record ID breaks every tie. That makes pages deterministic over unchanged data, not stable across edits between requests. Substring matching and sorted totals can scan many candidates: no new index or performance claim in this increment.
+
 ## Proposed next pieces
 
 Add identity, fleet, servicing, and reporting modules only as their behavior lands. Express will own validation and authorization; the client will never connect directly to MongoDB. The migration and integration suite use the official MongoDB Node.js driver, pinned at 7.10.0 in the API workspace.

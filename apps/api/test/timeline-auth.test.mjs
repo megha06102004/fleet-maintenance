@@ -8,6 +8,7 @@ import { Int32, Long, MongoClient, MongoServerError, ObjectId } from 'mongodb';
 import { runtimeRoleDefinition, runtimeRoleName } from '../src/db/runtime-role.ts';
 import { appendServiceEvent, readServiceEvents } from '../src/timeline/events.ts';
 import { reconcileDueBatch } from '../src/services/due-worker.ts';
+import { searchServiceRecords } from '../src/services/search.ts';
 
 const exec = promisify(execFile);
 const grants = {
@@ -124,13 +125,29 @@ test('authenticated runtime principal can append timeline events but not edit th
     await assertDenied(scoped.collection('assignments').drop());
     const serviceId = new ObjectId();
     await scoped.collection('serviceRecords').insertOne({
-      _id: serviceId, vehicleId: recordId, description: 'Manual', status: 'due',
+      _id: serviceId, vehicleId, description: 'Manual', status: 'due',
       version: new Int32(1), createdAt: at, updatedAt: at,
     });
     assert.equal(String((await scoped.collection('serviceRecords').findOne({ _id: serviceId }))._id), String(serviceId));
     assert.equal((await scoped.collection('serviceRecords').updateOne({ _id: serviceId }, { $set: { description: 'changed' } })).matchedCount, 1);
     await assertDenied(scoped.collection('serviceRecords').deleteOne({ _id: serviceId }));
     await assertDenied(scoped.collection('serviceRecords').drop());
+    const coTechnician = new ObjectId();
+    await db.collection('users').insertOne({ _id: coTechnician, emailNormalized: 'co@example.test', passwordHash: 'fixture', role: 'technician' });
+    const hiddenId = new ObjectId();
+    await scoped.collection('serviceRecords').insertOne({
+      _id: hiddenId, vehicleId, description: 'changed', status: 'due', version: new Int32(1), createdAt: at, updatedAt: at,
+    });
+    await scoped.collection('assignments').insertMany([
+      { serviceRecordId: serviceId, technicianId: actorId, assignedAt: at },
+      { serviceRecordId: serviceId, technicianId: coTechnician, assignedAt: at },
+      { serviceRecordId: hiddenId, technicianId: coTechnician, assignedAt: at },
+    ]);
+    const options = { page: 1, limit: 1, vehicleId, technicianId: coTechnician, q: 'CHANGED' };
+    assert.equal((await searchServiceRecords(scoped, { kind: 'all' }, options)).total, 2);
+    const searched = await searchServiceRecords(scoped, { kind: 'assigned', technicianId: actorId }, options);
+    assert.equal(searched.total, 1);
+    assert.deepEqual(searched.items.map((item) => item._id), [serviceId]);
     await assert.rejects(scoped.collection('serviceEvents').insertOne({
       serviceRecordId: recordId, sequence: Long.fromNumber(2), actorId: null, occurredAt: at,
       type: 'noteAdded', details: { text: 'not system' },

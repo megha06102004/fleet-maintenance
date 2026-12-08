@@ -97,3 +97,9 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** Use a stable registration-cycle key, the persisted baseline pair for legacy completions, and the completing service record ID for new cycles. Keep an existing active preventive record even if manual work changes the baseline; enforce both cycle uniqueness and one active preventive per vehicle in MongoDB. Manual records remain independent.
 - **Rejected:** Treating every Due record as preventive, deriving all cycle keys from the baseline values, adding a public job trigger, or using reconciliation time for known threshold crossings.
 - **Why:** Equal-valued completions can still be distinct cycles. Same-row transaction writes and unique indexes make catch-up safe across processes; storing effective due time prevents downtime from restarting a future overdue grace clock.
+
+## Decision 17 — Count and page the same scoped search
+
+- **Chose:** Keep the existing cursor contract for unchanged callers and opt into numbered pages when a search parameter is present. Compute matches and totals from one scoped MongoDB snapshot. Break ties by descending record ID, with absent schedules always last.
+- **Rejected:** Replacing the cursor response, accepting user-supplied regular expressions, or counting assignment rows instead of service records.
+- **Why:** A separate or unscoped total can disclose hidden work. A unique tie-breaker prevents unstable ordering within unchanged data; numbered pages can still shift after a mutation.

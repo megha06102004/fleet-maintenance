@@ -9,8 +9,9 @@ import { allows, serviceScope } from '../authz/policy.ts';
 import { jsonInputError, parseJson, requireJson } from '../http-json.ts';
 import { assignTechnician, editAssignedDescription, listAssignments, listScopedServiceRecords, publicAssignment, readVisibleServiceRecord, unassignTechnician } from './assignments.ts';
 import { transitionServiceRecord } from './lifecycle.ts';
-import { bookingInput, completionInput, createServiceRecord, editServiceDescription, historyOptions, parseServiceRecordId } from './model.ts';
+import { bookingInput, completionInput, createServiceRecord, editServiceDescription, historyOptions, parseServiceRecordId, serviceListOptions } from './model.ts';
 import { createManualServiceRecord, listVehicleServiceRecords, publicServiceRecord } from './records.ts';
+import { searchServiceRecords } from './search.ts';
 
 function serviceErrors(
   invalidBody: 'INVALID_SERVICE' | 'INVALID_SERVICE_QUERY' | 'INVALID_BOOKING' | 'INVALID_COMPLETION',
@@ -51,9 +52,15 @@ export function createServiceRecordsRouter(deps?: AuthDependencies) {
   router.get('/', withPrincipal(deps, async (principal, request, response) => {
     const scope = serviceScope(principal, 'service:read');
     if (scope.kind === 'denied') return problem(response, 'FORBIDDEN');
-    const options = historyOptions(request.url);
-    if (!options) return problem(response, 'INVALID_SERVICE_QUERY');
+    const list = serviceListOptions(request.url);
+    if (!list) return problem(response, 'INVALID_SERVICE_QUERY');
     if (!deps) throw new Error('Service storage is unavailable');
+    if (list.mode === 'search') {
+      const { items, total } = await searchServiceRecords(deps.db, scope, list.options);
+      response.json({ items: items.map(publicServiceRecord), total, page: list.options.page, limit: list.options.limit });
+      return;
+    }
+    const { options } = list;
     const rows = await listScopedServiceRecords(deps.db, scope, options);
     const items = rows.slice(0, options.limit).map(publicServiceRecord);
     response.json({ items, nextCursor: rows.length > options.limit ? items.at(-1)?.id ?? null : null });

@@ -169,12 +169,29 @@
     "/api/v1/service-records": {
       "get": {
         "operationId": "listServiceRecords",
-        "summary": "Page all records as a manager or assigned records as a technician",
-        "description": "Descending record ID, across vehicles. Pass nextCursor as the exclusive after cursor. Duplicate or unknown parameters are rejected.",
+        "summary": "List or search service records within the caller's role and assignments",
+        "description": "Managers can see all records, including archived vehicle history; technicians see only records currently assigned to them across vehicles. With only limit and/or after, or no parameters, return items and nextCursor in descending record ID order; pass nextCursor as the exclusive after cursor. Any of q, vehicleId, status, technicianId, sort, direction or page selects query mode, where after is forbidden and all supplied filters intersect before paging and counting. Scoped totals are returned even when the requested page is empty. Sort ties use descending record ID; offset pages are stable only over unchanged data. Reject duplicate or unknown parameters, malformed encoding, and NUL after authentication.",
         "security": [{ "sessionCookie": [] }],
-        "parameters": [{ "$ref": "#/components/parameters/ServicePageLimit" }, { "$ref": "#/components/parameters/ServicePageAfter" }],
+        "parameters": [
+          { "$ref": "#/components/parameters/ServicePageLimit" },
+          { "$ref": "#/components/parameters/ServicePageAfter" },
+          { "name": "q", "in": "query", "description": "Trimmed, nonblank, literal case-insensitive substring of description; 1–100 Unicode code points after trimming.", "schema": { "type": "string" } },
+          { "name": "vehicleId", "in": "query", "schema": { "$ref": "#/components/schemas/VehicleId" } },
+          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["due", "booked", "in_service", "completed"] } },
+          { "name": "technicianId", "in": "query", "description": "Require this technician's assignment in addition to the caller's existing visibility; does not expose assignment rosters.", "schema": { "$ref": "#/components/schemas/VehicleId" } },
+          { "name": "sort", "in": "query", "description": "Status ascending follows lifecycle order: due, booked, in_service, completed. Null or missing schedules sort last in either direction.", "schema": { "type": "string", "enum": ["scheduledAt", "status", "updatedAt"], "default": "updatedAt" } },
+          { "name": "direction", "in": "query", "schema": { "type": "string", "enum": ["asc", "desc"], "default": "desc" } },
+          { "name": "page", "in": "query", "description": "One-based page number; canonical decimal without a sign, leading zero or whitespace.", "schema": { "type": "integer", "minimum": 1, "maximum": 1000, "default": 1 } }
+        ],
         "responses": {
-          "200": { "$ref": "#/components/responses/ServiceRecordPage" },
+          "200": {
+            "description": "Legacy cursor page or query-mode page, selected by query parameters.",
+            "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+            "content": { "application/json": { "schema": { "oneOf": [
+              { "$ref": "#/components/schemas/ServiceRecordList" },
+              { "$ref": "#/components/schemas/ServiceRecordQueryPage" }
+            ] } } }
+          },
           "400": { "$ref": "#/components/responses/VehicleProblem", "description": "INVALID_SERVICE_QUERY." },
           "401": { "$ref": "#/components/responses/VehicleProblem", "description": "INVALID_SESSION." },
           "403": { "$ref": "#/components/responses/VehicleProblem", "description": "FORBIDDEN." },
@@ -591,6 +608,16 @@
     },
     "schemas": {
       "VehicleId": { "type": "string", "minLength": 24, "maxLength": 24, "pattern": "^[a-fA-F0-9]{24}$" },
+      "ServiceRecordQueryPage": {
+        "type": "object", "additionalProperties": false,
+        "required": ["items", "total", "page", "limit"],
+        "properties": {
+          "items": { "type": "array", "maxItems": 100, "items": { "$ref": "#/components/schemas/ServiceRecord" } },
+          "total": { "type": "integer", "minimum": 0, "description": "Number of distinct records in the caller's scope matching all filters, before pagination." },
+          "page": { "type": "integer", "minimum": 1, "maximum": 1000 },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 100 }
+        }
+      },
       "ServiceRecordInput": {
         "type": "object", "additionalProperties": false,
         "required": ["vehicleId", "description"],

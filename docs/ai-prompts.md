@@ -319,3 +319,19 @@ Through the built API with the restricted runtime role, I verified exact mileage
 ### What I corrected and how
 
 The first mounted test reached the mileage threshold before Hermes had wired the reconciliation call. I repeated the request after Hermes added that call and verified the Due record and its sequence-one system event. The authenticated local fixture also stopped during the full suite. I restarted it and reran verification. Hermes's CLI run ended after implementation checks, so I recorded the independent evidence and committed the verified tree locally.
+
+## FM-016 — Scoped service-record search
+
+### Prompt
+
+> Implement role-scoped service-record search and deterministic pagination per /home/radical/.local/state/fleet-maintenance/FM-016-context.md. Verify scoped totals, filter intersections, and stable ties on MongoDB, then commit locally.
+
+### What I got
+
+Hermes extended the service-record list with literal description search, intersecting filters, three sorts, and numbered pages. Through the built API with the restricted MongoDB role, I verified that a shared assignment appears once, hidden assignments contribute nothing to the total, and unassignment updates both results and counts. I checked exact sort ties, both directions for missing schedules, literal punctuation in the search term, empty pages with a nonzero total, and the original cursor response.
+
+Hermes and I each ran the locked install, lint, typecheck, build, four HTTP smoke checks, and all 30 MongoDB checks with the authenticated fixture. I validated OpenAPI and confirmed that the other operations and existing shared components stayed intact. I verified the new search and query parser in the refreshed local Graphify index.
+
+### What I corrected and how
+
+The first mounted tests returned `INVALID_SERVICE_QUERY` because the route still accepted only cursor parameters. I reran those cases after Hermes wired in the query parser. My independent fixture also expected the co-assigned record to keep the same position after unassignment. The existing write updates that record's `updatedAt`, so it moves to the first position in the other technician's results. I corrected the fixture and repeated the run.
