@@ -109,3 +109,9 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** Reject structural CSV errors before making any writes. For a valid file, process logical records in order, matching registrations inside the same transaction used by odometer PATCH.
 - **Rejected:** Guessing record boundaries after broken quoting, resolving a registration once outside the transaction, or wrapping the entire file in one transaction.
 - **Why:** A malformed quote can hide later record boundaries, while a bad data row has a known boundary and should not block other rows. Independent atomic writes preserve the monotonic mileage rule and keep the reading and any due audit together.
+
+## Decision 19 — Stream manager exports without buffering history
+
+- **Chose:** Stream one ordered aggregation with a vehicle left join, advance only when HTTP accepts data, and close the cursor when a download ends. Neutralize formula-like free text before CSV quoting.
+- **Rejected:** Loading all records before responding, dropping historical records with missing vehicles, or appending JSON after sending CSV bytes.
+- **Why:** Batching and backpressure bound memory. Historical records should remain visible, and a broken download must not appear to be a complete export. Spreadsheet protection changes the exported cell text, not the stored record.

@@ -10,7 +10,7 @@
 | 4. Lifecycle | Due → Booked → In Service → Completed. Either threshold (including equality) triggers Due. Booking needs date and technician; overdue means still Due past grace. Reject illegal moves with reasons; completion resets both baselines. Test simultaneous triggers, duplicates and illegal moves. |
 | 5. Assignments | Managers alone change the many-to-many assignments. Technicians see their assignments across vehicles. Verify visibility on unassignment. |
 | 6. Find records | FM-016 covers the v1 API: literal case-insensitive search, intersecting filters, deterministic sort and role-scoped totals. Legacy cursor callers still work. The frontend list is separate. |
-| 7. CSV | FM-017 adds the manager odometer import API: bounded structural preflight and independent row results, with decreases rejected against the latest reading. Service-history export and CSV UI are separate. |
+| 7. CSV | FM-017 adds bounded manager odometer import with independent row results; FM-018 adds manager service-history export with spreadsheet-safe text and disconnect cleanup. CSV UI is separate. |
 | 8. Dashboard | Headline vehicles Due, In Service and overdue, plus services completed this week; status and technician breakdowns and eight weeks of completions. Test boundaries, distinct vehicle counts and zero weeks. |
 | 9. Timeline | Immutable creation, status changes with old/new values and actor, assignments/unassignments and notes. Check order, contents, atomicity and non-editability. |
 | 10. Alerts | Overdue list and navigation count; manager dismissal for the current cycle only. Check grace boundary, badge/list agreement and reappearance in a later cycle. |

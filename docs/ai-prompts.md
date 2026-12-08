@@ -355,3 +355,19 @@ Hermes and I each ran the locked install, lint, typecheck, build, four HTTP smok
 ### What I corrected and how
 
 The first mounted test returned 404 before the intake route existed. Hermes then hit HTTP 429, leaving the parser and test drafts in place. I resumed the same session and asked Hermes to match registration in the conditional write transaction. The mounted tests verified that an old registration stops matching after a rename and targets the new vehicle once that registration is reused. I independently verified valid uploads at 64 KiB and rejection before writes when a chunked upload exceeds the cap.
+
+## FM-018 — Streaming service-history CSV
+
+### Prompt
+
+> Implement manager-only service-history CSV streaming with cursor backpressure per /home/radical/.local/state/fleet-maintenance/FM-018-context.md. Verify spreadsheet-safe escaping, archived history, and disconnect cleanup, then commit locally.
+
+### What I got
+
+Hermes added a manager-only download covering all service records, including archived vehicles and records whose vehicle link is missing. I used the built API with the restricted MongoDB role to verify the empty export, 123 records in deterministic order across several cursor batches, UTC and optional dates, quoted multiline cells, formula-like text, and role denials. I verified that a storage denial on the first cursor read returned a JSON problem before attachment headers were sent.
+
+I repeated the locked install, lint, typecheck, build, four smoke checks, and all 37 MongoDB checks with the authenticated fixture. The mounted tests verified that a stalled client disconnect killed the cursor without fetching another batch, and that losing the cursor after headers interrupted the download. I validated OpenAPI and confirmed the prior API operations were preserved. I checked the exporter in the refreshed local Graphify index.
+
+### What I corrected and how
+
+The first mounted test ran before the export route existed. After Hermes wired the route, the format and backpressure tests passed. A separate error-boundary test originally assumed MongoDB would reject the index hint against a view, but it returned the view successfully. Hermes changed the fixture to produce a real aggregate error. I also exercised the first-read error independently with a MongoDB principal that could read sessions and users but had no export collection grants.

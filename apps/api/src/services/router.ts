@@ -12,6 +12,7 @@ import { transitionServiceRecord } from './lifecycle.ts';
 import { bookingInput, completionInput, createServiceRecord, editServiceDescription, historyOptions, parseServiceRecordId, serviceListOptions } from './model.ts';
 import { createManualServiceRecord, listVehicleServiceRecords, publicServiceRecord } from './records.ts';
 import { searchServiceRecords } from './search.ts';
+import { streamServiceHistory } from './export.ts';
 
 function serviceErrors(
   invalidBody: 'INVALID_SERVICE' | 'INVALID_SERVICE_QUERY' | 'INVALID_BOOKING' | 'INVALID_COMPLETION',
@@ -106,6 +107,11 @@ export function createServiceRecordsRouter(deps?: AuthDependencies) {
     if (result?.kind === 'missing-record') return problem(response, 'SERVICE_NOT_FOUND');
     response.status(204).end();
   });
+  router.get('/export.csv', withPrincipal(deps, async (principal, _request, response) => {
+    if (!allows(principal, 'service:export')) return problem(response, 'FORBIDDEN');
+    if (!deps) throw new Error('Service storage is unavailable');
+    await streamServiceHistory(deps.db, response);
+  }));
   router.get('/:id', withPrincipal(deps, async (principal, request, response) => {
     const scope = serviceScope(principal, 'service:read');
     if (scope.kind === 'denied') return problem(response, 'FORBIDDEN');

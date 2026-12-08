@@ -140,6 +140,14 @@ FM-017 adds manager-only `POST /api/v1/vehicles/odometer-import`. The existing s
 
 Each row uses the same odometer transaction as PATCH. Its conditional MongoDB write resolves the canonical registration inside the transaction, including on retry, instead of carrying an ID from an earlier lookup. Archived vehicles remain addressable as in PATCH; due reconciliation still skips them. Increased readings publish mileage, manual history, and any generated due record and audit together. Equal readings return `unchanged` with no extra write. Replaying a file compares each row with current mileage, so a row that succeeded earlier can now be reported as a regression. `ODOMETER_WRITE_FAILED` may mean commit acknowledgement was lost; check stored mileage and history before retrying. The report does not include input cells or database errors.
 
+## Service-history CSV export
+
+FM-018 adds manager-only `GET /api/v1/service-records/export.csv` with no filters or mutation header. The no-store UTF-8 attachment includes every service record in ascending BSON ID order, regardless of vehicle archive state or record status. A left join uses the current registration when available and leaves it blank for dangling vehicle links. Optional dates are blank; the UTC timestamps, IDs, and statuses are exported without transformation. An empty export still contains the header.
+
+One indexed MongoDB aggregation projects the export fields and requests 50 records per batch. The server waits for the first read before sending CSV headers, pauses cursor consumption when the response applies backpressure, and closes the cursor on completion, failure, or disconnect. Disconnect cancels any drain wait; an in-flight database operation is allowed to settle before close. The export has a two-minute application deadline and a separate 30-second database query limit. After output starts, failures interrupt the download. This is not a point-in-time snapshot of concurrent edits.
+
+CSV text preserves Unicode, commas, quotes, and embedded line breaks. Potential formula starts (including fullwidth variants and leading whitespace/control characters) and leading tab, CR, or LF are prefixed with an ASCII apostrophe before quoting. This changes the exported text only; some tools display the apostrophe literally, and spreadsheet behavior can vary, especially after re-saving. Import columns as text when exact spreadsheet handling matters.
+
 ## Proposed next pieces
 
 Add identity, fleet, servicing, and reporting modules only as their behavior lands. Express will own validation and authorization; the client will never connect directly to MongoDB. The migration and integration suite use the official MongoDB Node.js driver, pinned at 7.10.0 in the API workspace.

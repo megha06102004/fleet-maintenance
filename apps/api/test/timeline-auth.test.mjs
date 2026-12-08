@@ -10,6 +10,9 @@ import { appendServiceEvent, readServiceEvents } from '../src/timeline/events.ts
 import { reconcileDueBatch } from '../src/services/due-worker.ts';
 import { searchServiceRecords } from '../src/services/search.ts';
 import { importOdometerRows } from '../src/vehicles/odometer-import.ts';
+import { createApp } from '../src/app.ts';
+import { digestSessionToken, sessionCookieName } from '../src/auth/principal.ts';
+import { closeHttp, listen } from '../src/http.ts';
 
 const exec = promisify(execFile);
 const grants = {
@@ -163,6 +166,20 @@ test('authenticated runtime principal can append timeline events but not edit th
     const searched = await searchServiceRecords(scoped, { kind: 'assigned', technicianId: actorId }, options);
     assert.equal(searched.total, 1);
     assert.deepEqual(searched.items.map((item) => item._id), [serviceId]);
+    const managerId = new ObjectId();
+    const token = randomBytes(32).toString('hex');
+    await db.collection('users').insertOne({ _id: managerId, emailNormalized: 'export@example.test', passwordHash: 'fixture', role: 'manager' });
+    await scoped.collection('sessions').insertOne({ tokenHash: digestSessionToken(token), userId: managerId, expiresAt: new Date(Date.now() + 60_000) });
+    const { server, port } = await listen(createApp(undefined, { db: scoped, origin: 'http://127.0.0.1:5173', secure: false }), '127.0.0.1', 0);
+    try {
+      const csv = await fetch(`http://127.0.0.1:${port}/api/v1/service-records/export.csv`, {
+        headers: { Cookie: `${sessionCookieName}=${token}` }, signal: AbortSignal.timeout(8000),
+      });
+      assert.equal(csv.status, 200);
+      assert.match(await csv.text(), new RegExp(`${serviceId},${vehicleId},"AUTH 1","changed",due,`));
+    } finally {
+      await closeHttp(server);
+    }
     await assert.rejects(scoped.collection('serviceEvents').insertOne({
       serviceRecordId: recordId, sequence: Long.fromNumber(2), actorId: null, occurredAt: at,
       type: 'noteAdded', details: { text: 'not system' },

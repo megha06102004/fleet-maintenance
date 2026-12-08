@@ -253,6 +253,28 @@
         }
       }
     },
+    "/api/v1/service-records/export.csv": {
+      "get": {
+        "operationId": "exportServiceHistoryCsv",
+        "summary": "Download all service history as a manager",
+        "description": "Streams all manual and preventive service records in ascending record ID order, including archived vehicle history and all statuses. There are no filters. Registration is the current vehicle registration, or empty if the vehicle is missing. Dates are UTC ISO 8601; unavailable optional dates are empty. The CSV is UTF-8 without a BOM and uses CRLF record separators. Text cells are quoted, embedded quotes are doubled, and formula-like text is prefixed with an apostrophe for spreadsheet safety. Spreadsheet interpretation varies by application. A database failure after output begins interrupts the download rather than returning a partial success document.",
+        "security": [{ "sessionCookie": [] }],
+        "responses": {
+          "200": {
+            "description": "CSV attachment. An empty database returns just the header.",
+            "headers": {
+              "Cache-Control": { "$ref": "#/components/headers/NoStore" },
+              "Content-Disposition": { "schema": { "type": "string", "const": "attachment; filename=\"service-history.csv\"" } }
+            },
+            "content": { "text/csv": { "schema": { "type": "string" }, "example": "serviceRecordId,vehicleId,registration,description,status,createdAt,updatedAt,scheduledAt,completedAt,dueAt\r\n" } }
+          },
+          "401": { "$ref": "#/components/responses/VehicleProblem", "description": "INVALID_SESSION." },
+          "403": { "$ref": "#/components/responses/VehicleProblem", "description": "FORBIDDEN." },
+          "500": { "$ref": "#/components/responses/VehicleProblem", "description": "INTERNAL_ERROR, if output has not begun." },
+          "503": { "$ref": "#/components/responses/VehicleProblem", "description": "AUTH_UNAVAILABLE." }
+        }
+      }
+    },
     "/api/v1/service-records/{id}": {
       "get": {
         "operationId": "getServiceRecord",
