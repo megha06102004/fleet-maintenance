@@ -12,7 +12,7 @@ The [OpenAPI 3.1.1 description](openapi-v1.json) documents the implemented publi
 
 The operation accepts no query parameters. An empty query (including a bare `?`) preserves the HTTP 200 JSON payload and `Cache-Control: no-store`. If a query parameter is present, route-local Zod validation returns HTTP 400 `application/problem+json` with `type: about:blank`, `title: Bad Request`, `status: 400`, `code: INVALID_QUERY`, and a fixed detail. No input or stack trace is reflected. Unknown API paths and unsupported methods still return the existing generic JSON 404; route matching remains case-sensitive.
 
-Use 401 for a missing or invalid session and 403 when an authenticated caller lacks permission. Use the reusable `Problem` schema for those errors. Health remains public. FM-006 also uses 403 for rejected CSRF checks, independently of authentication; fleet authorization is not implemented yet.
+Use 401 for a missing or invalid session and 403 when an authenticated caller lacks permission. Use the reusable `Problem` schema for those errors. Health remains public. Auth writes also use 403 for rejected CSRF checks. The fleet routes will apply the policy described under Authorization foundation.
 
 References: [OpenAPI 3.1.1](https://spec.openapis.org/oas/v3.1.1.html), [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html), and [Zod](https://zod.dev/api).
 
@@ -66,6 +66,21 @@ The server generates a fresh 32-byte opaque token at each sign-in, sends it only
 
 Provisioned hashes must be Argon2id PHC v19 with 19 MiB (`m=19456`), `t=2`, `p=1`, a random 16-byte salt and a 32-byte hash. This fixed verification profile meets the [OWASP minimum](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) and bounds the cost of stored hash parameters. Wrong credentials, unknown users, and unsupported hashes share the same error response; the server verifies a public dummy hash for unknown or malformed hashes without promising constant response time. Four concurrent verifications per process are allowed; excess work receives a generic 503. Distributed throttling is still a release requirement. See [OWASP's custom-header guidance](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html#employing-custom-request-headers-for-ajaxapi).
 
+## Authorization foundation
+
+`withPrincipal` supplies a typed principal only after checking the opaque cookie, a live MongoDB session, and the current user. The principal uses a BSON `ObjectId`; only the public identity response serializes it to a string. The same guard serves `GET /api/v1/auth/session`; it does not trust role or ID headers. Future protected routes must check an explicit capability after authentication and retain CSRF checks on writes.
+
+| Actor | Confirmed permissions |
+| --- | --- |
+| Manager | View and manage vehicles, create service records, manage assignments, and read service records across the fleet. |
+| Technician | Read service records and edit descriptions only when currently assigned to that record. |
+
+All other capabilities are denied until specified, including manager description editing, lifecycle changes, technician visibility of archived vehicles, timeline/notes, dashboards, and exports. Use 401 for an invalid or missing session, 403 for a valid principal denied the capability, and the same 404 for a missing record or a record outside the caller's assignment scope. This follows [OWASP's deny-by-default and per-request authorization guidance](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html).
+
+Service scope is explicitly denied, all, or assigned. An assigned list lookup binds the session principal's technician ID; exact lookup binds both that ID and the requested BSON service record ID. Invalid scope or missing IDs fail before a filter is returned. Apply the same scope and business filters to list data and totals. MongoDB tests exercise that rule using synthetic records and fixture routes only; there are no new public routes, service mutations, or collection migrations.
+
+A snapshot transaction can keep reading an assignment after a concurrent transaction removes it. Future assignment changes and service mutations must coordinate on the same versioned service record. Assignment changes must advance the version in the transaction that changes the assignment. A service mutation must check the assignment, condition its write on the service version, and recheck access after a write conflict. The service mutation phase will test this ordering. [MongoDB transaction considerations](https://www.mongodb.com/docs/manual/core/transactions-production-consideration/)
+
 ## Proposed next pieces
 
 Add identity, fleet, servicing, and reporting modules only as their behavior lands. Express will own validation and authorization; the client will never connect directly to MongoDB. The migration and integration suite use the official MongoDB Node.js driver, pinned at 7.10.0 in the API workspace.
@@ -83,4 +98,4 @@ Atlas Free plus a single Render Free web service is a candidate topology, not a 
 
 ## Scope boundaries
 
-FM-006 establishes server-side identity and session lifecycle only. Registration, demo seeding, a sign-in UI, fleet authorization, other domain collections, and deployment remain out of scope. The modular monolith avoids separate services and speculative caching so the core lifecycle and access rules can be proven first. Record stretch features and any cuts separately from deferred work.
+FM-007 adds authorization primitives to the existing identity and session lifecycle. Registration, demo seeding, a sign-in UI, public fleet routes, other domain collections, and deployment remain out of scope. The modular monolith avoids separate services and speculative caching so the core lifecycle and access rules can be proven first. Record stretch features and any cuts separately from deferred work.

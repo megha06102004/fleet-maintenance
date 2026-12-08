@@ -43,3 +43,9 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** Independent opaque cookies backed by a MongoDB digest record, an absolute lifetime, and current user lookup on every session read. Use a custom request header plus exact configured-origin checks for login and logout.
 - **Rejected:** Self-contained bearer tokens, TTL as the expiry check, and trusting an origin derived from forwarded request headers.
 - **Why:** The server can revoke a single session immediately and apply role changes without waiting for a token to expire. The fixed origin and disabled CORS keep the browser transport same-origin in development and production.
+
+## Decision 8 — Explicit capabilities and normalized assignment scope
+
+- **Chose:** Resolve the current principal from the session, list confirmed capabilities, and bind assigned service access to the technician's BSON ID. Keep separate list and exact-record assignment predicates.
+- **Rejected:** Implicit manager wildcard, technician access from role alone, and treating an omitted record ID or scope as permission to broaden a lookup.
+- **Why:** Direct reads and list totals must share the same visibility boundary. With normalized assignments, future writes must also coordinate with assignment edits on the same versioned service record; an isolated snapshot read cannot prevent a concurrent unassignment.

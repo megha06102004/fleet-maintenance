@@ -147,3 +147,21 @@ npm warned about the Argon2 dependency's unlisted install script. The native mod
 ### What I corrected and how
 
 I sent a preflight from a different loopback origin and saw Vite's default CORS middleware return an allow-origin header. I asked Hermes to disable Vite CORS and add the preflight check to the auth integration suite. I reran the probe through the proxy and confirmed the header was absent. I also saw the restart test fail on the dev process's SIGTERM exit code. Hermes moved API and MongoDB cleanup into Vite's awaited close hook and updated the test to expect Vite's exit code.
+
+## FM-007 — Session-backed authorization and assignment scope
+
+### Prompt
+
+> Implement deny-by-default authorization with session-backed principals and assignment-scoped service access per /home/radical/.local/state/fleet-maintenance/FM-007-context.md. Verify manager permissions and cross-technician isolation on MongoDB, then commit locally.
+
+### What I got
+
+Hermes extracted the session guard and added explicit manager capabilities and technician assignment scopes. I confirmed that the existing public API contract stayed byte-for-byte identical. From a clean Git snapshot, I reran the locked install, lint, typecheck, build, four smoke checks, and all eleven results in the MongoDB suite. With real cookies and test-only routes, the suite verified that each technician saw only assigned records in detail, list, and count responses. Removal took effect on the next request, and a revoked session received 401. My separate MongoDB check verified shared assignments and confirmed that a string-valued ID did not match a BSON ID. I also reran the configured sign-in checks through Vite and built Express and checked the refreshed Graphify index.
+
+### Review prompt
+
+> Make assignment predicates fail closed: separate list scope from exact-record matching and reject missing IDs or invalid scopes at runtime. Record this prompt and verify both rejection cases.
+
+### What I corrected and how
+
+I saw the first filter helper return a query for a denied scope and treat a missing record ID as a list lookup. I asked Hermes to separate the two predicates and require BSON IDs. I reran the checks with denied and malformed scopes, a missing record ID, and a string-valued record ID. Each invalid input was rejected before a filter was returned.
