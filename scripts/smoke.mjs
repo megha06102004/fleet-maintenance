@@ -141,7 +141,17 @@ for (const [mode, args] of [
       const browserEntry = await get(entryPath);
       assert.equal(browserEntry.status, 200);
       assert.match(browserEntry.headers.get('content-type'), /javascript/);
-      assert.match(await browserEntry.text(), /\/api\/v1\/health/);
+      const entry = await browserEntry.text();
+      if (mode === 'development proxy') {
+        const sessionModule = /from\s+["']([^"']*\/session\.ts(?:\?[^"']*)?)["']/.exec(entry)?.[1];
+        assert.ok(sessionModule, 'Vite entry must import the session module');
+        const session = await get(new URL(sessionModule, new URL(entryPath, origin)));
+        assert.equal(session.status, 200);
+        assert.match(session.headers.get('content-type'), /javascript/);
+        assert.ok((await session.text()).includes('/api/v1/auth/session'));
+      } else {
+        assert.ok(entry.includes('/api/v1/auth/session'));
+      }
     } finally {
       clearTimeout(startup);
       lines.close();

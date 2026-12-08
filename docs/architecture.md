@@ -164,6 +164,12 @@ Vehicle headlines count distinct active vehicles per category, including manual 
 
 The completion series uses valid `completedAt` on Completed records, includes the request instant, and excludes future timestamps. Eight Monday-start UTC buckets include the current partial week and fill missing weeks with zero. The headline for this week uses the final bucket. Subsequent page requests receive their own snapshot.
 
+## Signed-in browser shell
+
+FM-021 bootstraps from the same-origin session endpoint before showing signed-in navigation. React keeps only the validated identity in memory; the browser holds the HttpOnly cookie. Login and logout use the existing mutation header. Requests have bounded waits, and pending operations cannot repopulate a superseded session. A failed logout keeps the last verified identity visible with a retry; a 401 returns to sign-in. Focus and navigation verify the active session again.
+
+Hash navigation uses a role-specific allowlist, so unsupported locations fall back without requiring server-side route rewrites. This controls presentation, not authorization. Managers see the overdue badge from the alert endpoint's `total`, not the number of returned items. It refreshes on entry, navigation, and focus; unavailable data is distinct from zero. Technicians never request the manager badge. The linked screens are placeholders in this increment.
+
 ## Proposed next pieces
 
 Add identity, fleet, servicing, and reporting modules only as their behavior lands. Express will own validation and authorization; the client will never connect directly to MongoDB. The migration and integration suite use the official MongoDB Node.js driver, pinned at 7.10.0 in the API workspace.

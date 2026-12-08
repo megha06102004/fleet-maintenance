@@ -4,7 +4,7 @@
 
 | Goal | Required behavior and planned evidence |
 | --- | --- |
-| 1. Accounts and roles | Email/password; server-enforced manager and assigned-technician access. Exercise both roles, unauthenticated requests, and denied direct/list/timeline access. |
+| 1. Accounts and roles | Server-enforced manager and assigned-technician access. FM-021 adds the React sign-in, HttpOnly session rehydration, sign-out, and role-specific navigation. |
 | 2. Vehicles | Manager creates and edits registration, make/model, odometer and both intervals; archive hides by default without removing history; restore returns it. |
 | 3. Service records | One vehicle per record; managers create, assigned technicians can edit descriptions, and the vehicle shows service history. Verify allowed and denied writes. |
 | 4. Lifecycle | Due → Booked → In Service → Completed. Either threshold (including equality) triggers Due. Booking needs date and technician; overdue means still Due past grace. Reject illegal moves with reasons; completion resets both baselines. Test simultaneous triggers, duplicates and illegal moves. |
@@ -13,7 +13,7 @@
 | 7. CSV | FM-017 adds bounded manager odometer import with independent row results; FM-018 adds manager service-history export with spreadsheet-safe text and disconnect cleanup. CSV UI is separate. |
 | 8. Dashboard | FM-020 provides manager-only headline counts, status and technician breakdowns, and eight Monday-start UTC completion buckets from one snapshot. The dashboard UI is pending. |
 | 9. Timeline | Immutable creation, status changes with old/new values and actor, assignments/unassignments and notes. Check order, contents, atomicity and non-editability. |
-| 10. Alerts | FM-019 provides the manager-only overdue list and badge total, a configurable grace period, and dismissal for the current cycle. The navigation badge and alerts UI are pending. |
+| 10. Alerts | FM-019 provides the manager-only overdue API with grace and dismissal. FM-021 displays the badge total in manager navigation; the alerts screen is pending. |
 
 ## Open decisions before dependent work
 

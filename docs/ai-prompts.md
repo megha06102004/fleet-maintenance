@@ -403,3 +403,19 @@ I reran the locked install, lint, typecheck, build, four HTTP smoke tests, and a
 ### What I corrected and how
 
 The first mounted test returned 404 because the dashboard route had not been wired. I reran it after Hermes mounted the handler, then independently checked the report through the built API. The first request used the existing role grants.
+
+## FM-021 — React session and role navigation
+
+### Prompt
+
+> Implement the React session bootstrap and role-aware navigation per /home/radical/.local/state/fleet-maintenance/FM-021-context.md. Verify HttpOnly cookie rehydration, unauthorized route fallback, and the manager overdue badge, then commit locally.
+
+### What I got
+
+Hermes added sign-in, cookie-based session restoration, sign-out, and role-aware navigation. I exercised the built React shell in Chrome with real manager and technician sessions against the restricted MongoDB runtime role. I verified invalid credentials, password field clearing, reload, sign-out failure and retry, revocation on focus, a technician's direct link to manager alerts, and the absence of manager data requests after technician sign-in. The manager badge showed three alerts with a page size of one and recovered after a simulated outage. I inspected the desktop sign-in and manager views and the technician view at 360 pixels.
+
+The clean snapshot passed the locked install, lint, typecheck, build, four smoke tests, and all 43 MongoDB checks with the authenticated fixture. The OpenAPI and database role contracts stayed intact. I verified that Graphify indexed the browser session and shell modules.
+
+### What I corrected and how
+
+The first clean build found TypeScript extensions in Vite imports. Hermes switched to extensionless imports, then corrected the development smoke test to follow the session module while the production test still checked the bundle. My first badge check read the parent link's joined text and missed the count. I switched it to the badge's accessibility label and reran Chrome. Hermes also added the count to the alert link's accessible name.

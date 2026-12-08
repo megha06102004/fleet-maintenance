@@ -127,3 +127,9 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** Count distinct active vehicles for fleet headlines, all persisted records for status reporting, and current valid assignments for each technician. Use one snapshot and one clock for the entire report, with Monday-start UTC weeks.
 - **Rejected:** Counting alert dismissals as a maintenance state change or grouping completions by edit time.
 - **Why:** Dismissing an alert does not service a vehicle, and a later edit must not move a completed job between reporting weeks. Archived or dangling service history still belongs in record metrics.
+
+## Decision 22 — Rehydrate the session from the server
+
+- **Chose:** Let the browser manage the HttpOnly cookie; derive the shell and its hash allowlist from the server-verified identity. Use the alert API's total and distinguish an unavailable badge from zero.
+- **Rejected:** Persisting credentials, tokens, or roles in browser storage; treating navigation visibility as authorization; showing signed-out UI before a logout is confirmed.
+- **Why:** Reload and revocation must reflect server state. Hash routes work with both existing origins without rewrites, and truthful failure states let the user recover.
