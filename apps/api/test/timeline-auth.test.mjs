@@ -9,6 +9,7 @@ import { runtimeRoleDefinition, runtimeRoleName } from '../src/db/runtime-role.t
 import { appendServiceEvent, readServiceEvents } from '../src/timeline/events.ts';
 import { reconcileDueBatch } from '../src/services/due-worker.ts';
 import { searchServiceRecords } from '../src/services/search.ts';
+import { importOdometerRows } from '../src/vehicles/odometer-import.ts';
 
 const exec = promisify(execFile);
 const grants = {
@@ -101,6 +102,20 @@ test('authenticated runtime principal can append timeline events but not edit th
     const preventive = await scoped.collection('serviceRecords').findOne({ vehicleId, kind: 'preventive' });
     assert.equal(preventive?.cycleKey, 'initial');
     assert.equal((await scoped.collection('serviceEvents').findOne({ serviceRecordId: preventive._id })).actorId, null);
+    const importId = new ObjectId();
+    const registeredAt = new Date();
+    await scoped.collection('vehicles').insertOne({
+      _id: importId, registrationNormalized: 'AUTH CSV', make: 'Make', model: 'Model',
+      odometer: Long.fromNumber(1), intervalDays: 30, intervalDistance: Long.fromNumber(1),
+      archivedAt: null, createdAt: registeredAt, updatedAt: registeredAt,
+    });
+    assert.deepEqual(await importOdometerRows(scoped, actorId, [['auth  csv', '2']]), {
+      rows: [{ row: 2, status: 'updated' }], updated: 1, unchanged: 0, rejected: 0,
+    });
+    assert.equal((await scoped.collection('vehicles').findOne({ _id: importId })).odometer, 2);
+    assert.deepEqual((await scoped.collection('odometerReadings').findOne({ vehicleId: importId, source: 'manual' })).actorId, actorId);
+    const importedDue = await scoped.collection('serviceRecords').findOne({ vehicleId: importId, kind: 'preventive' });
+    assert.equal(await scoped.collection('serviceEvents').countDocuments({ serviceRecordId: importedDue._id, type: 'created', actorId: null }), 1);
     const active = runtime.startSession();
     try {
       await active.withTransaction(() => appendServiceEvent(scoped, active, {

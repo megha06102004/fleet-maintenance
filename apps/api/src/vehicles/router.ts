@@ -11,6 +11,7 @@ import { jsonInputError, parseJson, requireJson } from '../http-json.ts';
 import { authenticatedPrincipal } from '../auth/guard.ts';
 import { createVehicle, listOptions, newVehicle, parseVehicleId, publicVehicle, updateVehicle, vehicleFields } from './model.ts';
 import { applyOdometerPatch, createVehicleWithReading } from './odometer.ts';
+import { importOdometerRows, readOdometerCsv } from './odometer-import.ts';
 import type { VehicleDocument } from './model.ts';
 
 export function createVehiclesRouter(deps?: AuthDependencies) {
@@ -48,6 +49,16 @@ export function createVehiclesRouter(deps?: AuthDependencies) {
     const document = newVehicle(input.data);
     const created = await createVehicleWithReading(deps.db, document, authenticatedPrincipal(response).id);
     response.location(`/api/v1/vehicles/${created._id.toHexString()}`).status(201).json(publicVehicle(created));
+  });
+
+  router.post('/odometer-import', ...write, async (request, response) => {
+    const file = await readOdometerCsv(request);
+    if ('code' in file) {
+      if (!request.readableEnded) response.set('Connection', 'close');
+      return problem(response, file.code);
+    }
+    if (!deps) throw new Error('Vehicle storage is unavailable');
+    response.json(await importOdometerRows(deps.db, authenticatedPrincipal(response).id, file.records));
   });
 
   function byId(run: (id: ObjectId) => Promise<WithId<VehicleDocument> | null>): RequestHandler {

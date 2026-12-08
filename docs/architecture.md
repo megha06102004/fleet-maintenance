@@ -134,6 +134,12 @@ MongoDB applies literal, case-insensitive description matching and intersects th
 
 Query pages default to last update descending. Status sort follows lifecycle order; records without a schedule sort last in either direction. Descending record ID breaks every tie. That makes pages deterministic over unchanged data, not stable across edits between requests. Substring matching and sorted totals can scan many candidates: no new index or performance claim in this increment.
 
+## Odometer CSV import
+
+FM-017 adds manager-only `POST /api/v1/vehicles/odometer-import`. The existing session and same-origin mutation checks run before route-local body intake. The raw uncompressed UTF-8 CSV is limited to 64 KiB including any BOM and 250 logical data records. The header, UTF-8, and quoting are checked before the first write. A malformed file gets one problem response; an invalid data row (including a blank row or wrong field count) does not prevent later rows from running.
+
+Each row uses the same odometer transaction as PATCH. Its conditional MongoDB write resolves the canonical registration inside the transaction, including on retry, instead of carrying an ID from an earlier lookup. Archived vehicles remain addressable as in PATCH; due reconciliation still skips them. Increased readings publish mileage, manual history, and any generated due record and audit together. Equal readings return `unchanged` with no extra write. Replaying a file compares each row with current mileage, so a row that succeeded earlier can now be reported as a regression. `ODOMETER_WRITE_FAILED` may mean commit acknowledgement was lost; check stored mileage and history before retrying. The report does not include input cells or database errors.
+
 ## Proposed next pieces
 
 Add identity, fleet, servicing, and reporting modules only as their behavior lands. Express will own validation and authorization; the client will never connect directly to MongoDB. The migration and integration suite use the official MongoDB Node.js driver, pinned at 7.10.0 in the API workspace.

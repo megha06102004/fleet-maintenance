@@ -80,6 +80,30 @@
         }
       }
     },
+    "/api/v1/vehicles/odometer-import": {
+      "post": {
+        "operationId": "importOdometerCsv",
+        "summary": "Import odometer readings as a manager",
+        "description": "Send raw, uncompressed UTF-8 CSV (optional UTF-8 charset and leading BOM), maximum 65536 bytes including BOM and 250 logical data records. The header must be registration,odometer. Supports comma, CSV double quotes and doubled quotes, CRLF or LF, and an optional terminal newline. Structural problems reject the file before writes. Data cells are trimmed; registration uses the same normalization as vehicle PATCH and includes archived vehicles. Odometer is unsigned canonical decimal from 0 through 9007199254740991. Rows are processed independently in file order, including repeated registrations; each compares with the latest stored mileage. ODOMETER_WRITE_FAILED can mean commit acknowledgement was lost: reconcile current mileage and history before retrying. The response never echoes input cells.",
+        "security": [{ "sessionCookie": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/FleetRequest" }],
+        "requestBody": { "required": true, "content": { "text/csv": { "schema": { "type": "string" }, "example": "registration,odometer\nFLEET 7,15000\n" } } },
+        "responses": {
+          "200": {
+            "description": "One outcome per logical data record, even if all rows are rejected. Only rejected rows have a code.",
+            "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OdometerImportResult" } } }
+          },
+          "400": { "$ref": "#/components/responses/VehicleProblem", "description": "INVALID_ODOMETER_CSV: invalid UTF-8, malformed quoting, wrong header, or no data records." },
+          "401": { "$ref": "#/components/responses/VehicleProblem", "description": "INVALID_SESSION." },
+          "403": { "$ref": "#/components/responses/VehicleProblem", "description": "FORBIDDEN or CSRF_REJECTED." },
+          "413": { "$ref": "#/components/responses/VehicleProblem", "description": "ODOMETER_CSV_TOO_LARGE: byte or logical record limit exceeded." },
+          "415": { "$ref": "#/components/responses/VehicleProblem", "description": "UNSUPPORTED_CSV_MEDIA_TYPE: wrong media type, charset, or content encoding." },
+          "500": { "$ref": "#/components/responses/VehicleProblem", "description": "INTERNAL_ERROR." },
+          "503": { "$ref": "#/components/responses/VehicleProblem", "description": "AUTH_UNAVAILABLE." }
+        }
+      }
+    },
     "/api/v1/vehicles/{id}": {
       "parameters": [{ "$ref": "#/components/parameters/VehicleId" }],
       "get": {
@@ -681,6 +705,25 @@
           "id": { "type": "string", "pattern": "^[a-f0-9]{24}$" },
           "email": { "type": "string", "format": "email" },
           "role": { "type": "string", "enum": ["manager", "technician"] }
+        }
+      },
+      "OdometerImportResult": {
+        "type": "object", "additionalProperties": false,
+        "required": ["rows", "updated", "unchanged", "rejected"],
+        "properties": {
+          "rows": { "type": "array", "minItems": 1, "maxItems": 250, "items": {
+            "type": "object", "additionalProperties": false, "required": ["row", "status"],
+            "properties": {
+              "row": { "type": "integer", "minimum": 2, "maximum": 251, "description": "Logical record number, starting at 2 after the header." },
+              "status": { "type": "string", "enum": ["updated", "unchanged", "rejected"] },
+              "code": { "type": "string", "enum": ["INVALID_ODOMETER_ROW", "VEHICLE_NOT_FOUND", "ODOMETER_REGRESSION", "ODOMETER_WRITE_FAILED"] }
+            },
+            "if": { "properties": { "status": { "const": "rejected" } } },
+            "then": { "required": ["code"] }, "else": { "not": { "required": ["code"] } }
+          } },
+          "updated": { "type": "integer", "minimum": 0, "maximum": 250 },
+          "unchanged": { "type": "integer", "minimum": 0, "maximum": 250 },
+          "rejected": { "type": "integer", "minimum": 0, "maximum": 250 }
         }
       },
       "Problem": {

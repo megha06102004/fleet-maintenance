@@ -103,3 +103,9 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** Keep the existing cursor contract for unchanged callers and opt into numbered pages when a search parameter is present. Compute matches and totals from one scoped MongoDB snapshot. Break ties by descending record ID, with absent schedules always last.
 - **Rejected:** Replacing the cursor response, accepting user-supplied regular expressions, or counting assignment rows instead of service records.
 - **Why:** A separate or unscoped total can disclose hidden work. A unique tie-breaker prevents unstable ordering within unchanged data; numbered pages can still shift after a mutation.
+
+## Decision 18 — Preflight the file, then commit rows independently
+
+- **Chose:** Reject structural CSV errors before making any writes. For a valid file, process logical records in order, matching registrations inside the same transaction used by odometer PATCH.
+- **Rejected:** Guessing record boundaries after broken quoting, resolving a registration once outside the transaction, or wrapping the entire file in one transaction.
+- **Why:** A malformed quote can hide later record boundaries, while a bad data row has a known boundary and should not block other rows. Independent atomic writes preserve the monotonic mileage rule and keep the reading and any due audit together.

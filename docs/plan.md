@@ -21,7 +21,8 @@ The assignment's roughly 12 hours is a sizing guide, not an elapsed measurement.
 | FM-014: service completion | Complete assigned work and atomically reset both vehicle service baselines. | Hermes and Codex verified rollback, concurrent completion conflicts, and preservation of newer odometer readings. The clean run passed 22 MongoDB checks with the authenticated fixture. |
 | FM-015: due reconciliation | Generate one preventive record per eligible cycle and preserve the effective due time. | Hermes and Codex verified threshold equality, concurrent triggers, startup catch-up, and rollback. All 27 MongoDB checks passed with the authenticated fixture. |
 | FM-016: scoped service-record queries | Verify description search, filter intersections, sort order, pagination, and scoped totals. | Hermes and Codex verified filter intersections, deterministic ties, legacy cursors, and role-scoped totals. All 30 MongoDB checks passed with the authenticated runtime role enabled. |
-| CSV import and export | Verify per-row outcomes and authorized exports. | Planned |
+| FM-017: odometer CSV import | Verify bounded preflight, sequential partial success, retries, and atomic row rollback against MongoDB. | Hermes and Codex verified exact upload limits, independent row outcomes, audit rollback, and concurrent PATCH. All 33 MongoDB checks passed with the authenticated runtime role. |
+| CSV export | Verify authorized service history and safe CSV output. | Planned |
 | Alerts and dashboard | Define grace and dismissal policy; test dismissal across cycles, reporting counts and sleeping-host recovery. | Planned |
 | End-to-end, seed and release | Verify the [ten goals](project-context.md), both demo roles, live URL and submission checklist; human decides publication. | Planned |
 
@@ -54,3 +55,5 @@ FM-014 was estimated at 25–35 minutes. About 7 minutes elapsed from Hermes han
 FM-015 was estimated at 25–35 minutes. About 13 minutes elapsed from the Hermes handoff through independent review, including the authenticated fixture restart.
 
 FM-016 was estimated at 25–35 minutes for implementation and review. About 8 minutes elapsed from Hermes handoff through independent verification.
+
+FM-017 was estimated at 25–35 minutes. The initial Hermes run ended after about three minutes at the provider limit. The resumed implementation and independent verification took about seven minutes, excluding the pause between runs.

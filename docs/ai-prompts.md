@@ -335,3 +335,23 @@ Hermes and I each ran the locked install, lint, typecheck, build, four HTTP smok
 ### What I corrected and how
 
 The first mounted tests returned `INVALID_SERVICE_QUERY` because the route still accepted only cursor parameters. I reran those cases after Hermes wired in the query parser. My independent fixture also expected the co-assigned record to keep the same position after unassignment. The existing write updates that record's `updatedAt`, so it moves to the first position in the other technician's results. I corrected the fixture and repeated the run.
+
+## FM-017 — Odometer CSV import
+
+### Prompt
+
+> Implement bounded odometer CSV ingestion with per-row partial success per /home/radical/.local/state/fleet-maintenance/FM-017-context.md. Reuse the transactional monotonic write path and verify file-order retries and rollback on MongoDB, then commit locally.
+
+### What I got
+
+Hermes added manager-only CSV intake with a file-level format check and independent transactions for each valid row. I verified through the built API and restricted MongoDB role that malformed files write nothing, valid rows commit despite rejected rows, and replaying an equal reading adds no history. At the exact mileage threshold, a successful row creates the preventive record and its audit event. I forced the audit to fail and confirmed that the row left no new mileage, reading, or service record. A later row still committed. A concurrent PATCH and import preserved monotonic mileage and produced one preventive record.
+
+Hermes and I each ran the locked install, lint, typecheck, build, four HTTP smoke checks, and all 33 MongoDB checks with the authenticated fixture. OpenAPI validation passed, and I confirmed the existing endpoints and shared schemas kept their contracts. The local Graphify index included the CSV parser and row writer.
+
+### Resume prompt
+
+> Resume FM-017 per /home/radical/.local/state/fleet-maintenance/FM-017-resume-context.md. Wire manager CSV intake to transaction-scoped registration lookup, then verify bounded uploads, per-row rollback, and concurrent PATCH before committing locally.
+
+### What I corrected and how
+
+The first mounted test returned 404 before the intake route existed. Hermes then hit HTTP 429, leaving the parser and test drafts in place. I resumed the same session and asked Hermes to match registration in the conditional write transaction. The mounted tests verified that an old registration stops matching after a rename and targets the new vehicle once that registration is reused. I independently verified valid uploads at 64 KiB and rejection before writes when a chunked upload exceeds the cap.

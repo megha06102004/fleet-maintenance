@@ -76,39 +76,39 @@ export async function resetServiceBaselines(db: Db, session: ClientSession, inpu
 }
 
 export async function applyOdometerPatch(db: Db, input: {
-  vehicleId: ObjectId;
   actorId: ObjectId;
   reading: number;
-  metadata: Metadata;
-}): Promise<OdometerPatch> {
+} & ({ vehicleId: ObjectId; metadata: Metadata } | { registrationNormalized: string; metadata: Record<string, never> })): Promise<OdometerPatch> {
   const vehicles = db.collection<VehicleDocument>('vehicles');
   const readings = db.collection<OdometerReading>('odometerReadings');
   const proposed = Long.fromNumber(input.reading);
   return withDueTransaction(db, async (session) => {
+    // Resolve CSV registration in the conditional write itself, including on transaction retry.
+    const target = 'vehicleId' in input ? { _id: input.vehicleId } : { registrationNormalized: input.registrationNormalized };
     const previous = await vehicles.findOneAndUpdate(
-      { _id: input.vehicleId, odometer: { $lt: proposed } },
+      { ...target, odometer: { $lt: proposed } },
       { $set: { ...input.metadata, odometer: proposed }, $currentDate: { updatedAt: true } },
       { returnDocument: 'before', session },
     );
     if (previous) {
-      const increased = await vehicles.findOne({ _id: input.vehicleId }, { session });
+      const increased = await vehicles.findOne({ _id: previous._id }, { session });
       if (!increased) throw new Error('Increased vehicle could not be read');
       const at = increased.updatedAt;
       await readings.insertOne({
-        vehicleId: input.vehicleId, value: proposed, actorId: input.actorId,
+        vehicleId: previous._id, value: proposed, actorId: input.actorId,
         recordedAt: at, effectiveAt: at, source: 'manual',
       }, { session });
       await reconcileDueInTransaction(db, session, increased, at, previous.odometer);
       return { kind: 'increased', vehicle: increased };
     }
-    const current = await vehicles.findOne({ _id: input.vehicleId }, { session });
+    const current = await vehicles.findOne(target, { session });
     if (!current) return { kind: 'missing' };
     const order = asLong(current.odometer).compare(proposed);
     if (order > 0) return { kind: 'lower' };
     if (order < 0) throw new Error('Stored odometer did not match the conditional update');
     if (Object.keys(input.metadata).length === 0) return { kind: 'equal', vehicle: current };
     const edited = await vehicles.findOneAndUpdate(
-      { _id: input.vehicleId, odometer: proposed },
+      { ...target, odometer: proposed },
       { $set: input.metadata, $currentDate: { updatedAt: true } },
       { returnDocument: 'after', session },
     );

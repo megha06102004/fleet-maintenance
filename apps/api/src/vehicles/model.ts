@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 const objectId = z.string().length(24).regex(/^[a-f0-9]+$/i);
 const canonicalRegistration = z.string().max(32).regex(/^[A-Z0-9]+(?:[ -][A-Z0-9]+)*$/);
-const registration = z.string().trim().regex(/^[A-Za-z0-9 -]+$/)
+export const registration = z.string().trim().regex(/^[A-Za-z0-9 -]+$/)
   .transform((value) => value.replace(/ +/g, ' ').toUpperCase()).pipe(canonicalRegistration);
 const label = z.string().trim().min(1).refine((value) => [...value].length <= 80);
 const safeDistance = z.number().int().max(Number.MAX_SAFE_INTEGER);
