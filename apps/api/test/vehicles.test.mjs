@@ -151,9 +151,12 @@ test('manager vehicle endpoints preserve scope and archive state on MongoDB', { 
       { registration: 'ABC--123' }, { registration: 'Straße' }, { registration: 'x'.repeat(33) }, { role: 'manager' }]) {
       await expectProblem(await write('POST', '', { ...example, ...invalid }), 400, 'INVALID_VEHICLE');
     }
-    for (const patch of [{}, { odometer: 7 }, { archivedAt: null }, { registration: null }]) {
+    for (const patch of [{}, { archivedAt: null }, { registration: null }]) {
       await expectProblem(await write('PATCH', `/${id}`, patch), 400, 'INVALID_VEHICLE');
     }
+    const beforeRegression = await state();
+    await expectProblem(await write('PATCH', `/${id}`, { odometer: 7, make: 'Must not apply' }), 409, 'ODOMETER_REGRESSION');
+    assert.deepEqual(await state(), beforeRegression);
     for (const method of ['POST', 'PATCH']) {
       const suffix = method === 'POST' ? '' : `/${id}`;
       const send = (raw, headers = csrf) => call(`${base}${suffix}`, { method, cookie: manager, raw, headers });

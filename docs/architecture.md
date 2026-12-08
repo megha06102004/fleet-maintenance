@@ -87,6 +87,8 @@ FM-008 adds manager-only create and paged list at `/api/v1/vehicles`, detail and
 
 Default lists include active vehicles only. `?limit=10&includeArchived=true` includes archived rows; pass the returned `nextCursor` as `after` for the next page. Cursor order is ascending BSON `_id`; paging uses an index and fetches one extra row rather than counting or loading the fleet. Managers can retrieve or edit archived vehicles by ID. Archive and restore atomically set the target state, retaining the ID, `createdAt`, already-assigned registration and any linked data. Repeating a request already in its target state leaves timestamps unchanged. There is no hard delete or service-history endpoint.
 
+FM-009 accepts an optional odometer on the existing manager PATCH. A higher reading uses a conditional update scoped by vehicle ID and stored odometer less than the proposed BSON long, then appends one `manual` reading in the same snapshot transaction. The driver retries transient transaction errors; the callback does not loop. An equal reading writes no history. Metadata included with an equal reading is applied only while the stored odometer still equals the proposed value. A lower reading returns 409 `ODOMETER_REGRESSION` and changes neither metadata nor history. Create appends one `initial` reading with the same actor, value, and server acceptance time as `recordedAt` and `effectiveAt`. Vehicles created before this migration keep their snapshot and get no fabricated history. [MongoDB transactions](https://www.mongodb.com/docs/drivers/node/current/crud/transactions/)
+
 ## Proposed next pieces
 
 Add identity, fleet, servicing, and reporting modules only as their behavior lands. Express will own validation and authorization; the client will never connect directly to MongoDB. The migration and integration suite use the official MongoDB Node.js driver, pinned at 7.10.0 in the API workspace.
@@ -104,4 +106,4 @@ Atlas Free plus a single Render Free web service is a candidate topology, not a 
 
 ## Scope boundaries
 
-FM-008 exposes the manager vehicle routes, but does not add account registration, demo seeding, frontend work, odometer updates/history, service records, or deployment. The modular monolith avoids separate services and speculative caching so the core lifecycle and access rules can be proven first. Record stretch features and any cuts separately from deferred work.
+FM-009 stores monotonic odometer readings with vehicle edits, but does not add account registration, demo seeding, frontend work, a history API, CSV import, service records, or deployment. The modular monolith avoids separate services and speculative caching so the core lifecycle and access rules can be proven first. Record stretch features and any cuts separately from deferred work.

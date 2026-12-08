@@ -8,7 +8,9 @@ import { problem } from '../auth/problem.ts';
 import type { AuthDependencies } from '../auth/runtime.ts';
 import { allows } from '../authz/policy.ts';
 import { jsonInputError, parseJson, requireJson } from '../http-json.ts';
+import { authenticatedPrincipal } from '../auth/guard.ts';
 import { createVehicle, listOptions, newVehicle, parseVehicleId, publicVehicle, updateVehicle, vehicleFields } from './model.ts';
+import { applyOdometerPatch, createVehicleWithReading } from './odometer.ts';
 import type { VehicleDocument } from './model.ts';
 
 export function createVehiclesRouter(deps?: AuthDependencies) {
@@ -42,10 +44,10 @@ export function createVehiclesRouter(deps?: AuthDependencies) {
   router.post('/', ...write, ...json, async (request: Request, response: Response) => {
     const input = createVehicle.safeParse(request.body);
     if (!input.success) return problem(response, 'INVALID_VEHICLE');
+    if (!deps) throw new Error('Vehicle storage is unavailable');
     const document = newVehicle(input.data);
-    const { insertedId } = await collection().insertOne(document);
-    response.location(`/api/v1/vehicles/${insertedId.toHexString()}`).status(201)
-      .json(publicVehicle({ ...document, _id: insertedId }));
+    const created = await createVehicleWithReading(deps.db, document, authenticatedPrincipal(response).id);
+    response.location(`/api/v1/vehicles/${created._id.toHexString()}`).status(201).json(publicVehicle(created));
   });
 
   function byId(run: (id: ObjectId) => Promise<WithId<VehicleDocument> | null>): RequestHandler {
@@ -62,9 +64,20 @@ export function createVehiclesRouter(deps?: AuthDependencies) {
     if (!id) return problem(response, 'INVALID_VEHICLE_ID');
     const input = updateVehicle.safeParse(request.body);
     if (!input.success) return problem(response, 'INVALID_VEHICLE');
-    respondVehicle(response, await collection().findOneAndUpdate({ _id: id }, {
-      $set: vehicleFields(input.data), $currentDate: { updatedAt: true },
-    }, { returnDocument: 'after' }));
+    if (input.data.odometer === undefined) {
+      respondVehicle(response, await collection().findOneAndUpdate({ _id: id }, {
+        $set: vehicleFields(input.data), $currentDate: { updatedAt: true },
+      }, { returnDocument: 'after' }));
+      return;
+    }
+    if (!deps) throw new Error('Vehicle storage is unavailable');
+    const { odometer, ...metadata } = input.data;
+    const result = await applyOdometerPatch(deps.db, {
+      vehicleId: id, actorId: authenticatedPrincipal(response).id, reading: odometer, metadata: vehicleFields(metadata),
+    });
+    if (result.kind === 'missing') return problem(response, 'VEHICLE_NOT_FOUND');
+    if (result.kind === 'lower') return problem(response, 'ODOMETER_REGRESSION');
+    if (result.kind === 'increased' || result.kind === 'equal') respondVehicle(response, result.vehicle);
   });
 
   function setArchiveState(archive: boolean) {

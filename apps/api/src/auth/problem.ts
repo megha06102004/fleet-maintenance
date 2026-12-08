@@ -15,6 +15,7 @@ const problems = {
   INVALID_QUERY: [400, 'Bad Request', 'Provide valid vehicle list parameters.'],
   VEHICLE_NOT_FOUND: [404, 'Not Found', 'The vehicle was not found.'],
   REGISTRATION_CONFLICT: [409, 'Conflict', 'That registration is already in use.'],
+  ODOMETER_REGRESSION: [409, 'Conflict', 'A new odometer reading cannot be lower than the stored reading.'],
 } as const;
 
 export function problem(response: Response, code: keyof typeof problems) {

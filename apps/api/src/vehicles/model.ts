@@ -15,7 +15,8 @@ const editableFields = {
   intervalDistance: safeDistance.positive(),
 };
 export const createVehicle = z.strictObject({ ...editableFields, odometer: safeDistance.nonnegative() });
-export const updateVehicle = z.strictObject(editableFields).partial().refine((value) => Object.keys(value).length > 0);
+export const updateVehicle = z.strictObject({ ...editableFields, odometer: safeDistance.nonnegative() }).partial()
+  .refine((value) => Object.keys(value).length > 0);
 const querySchema = z.strictObject({
   limit: z.string().regex(/^(?:[1-9][0-9]?|100)$(?![\s\S])/).transform(Number).optional(),
   after: objectId.optional(),

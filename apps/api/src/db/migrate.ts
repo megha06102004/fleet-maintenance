@@ -6,6 +6,7 @@ const migrations = [
   { id: '001-users', apply: ensureUsers },
   { id: '002-sessions', apply: ensureSessions },
   { id: '003-vehicles', apply: ensureVehicles },
+  { id: '004-odometer-readings', apply: ensureOdometerReadings },
 ];
 
 async function ensureCollection(db: Db, name: string, validation: CreateCollectionOptions) {
@@ -90,6 +91,27 @@ async function ensureVehicles(db: Db) {
     { key: { registrationNormalized: 1 }, name: 'vehicles_registrationNormalized_unique', unique: true },
     { key: { archivedAt: 1, _id: 1 }, name: 'vehicles_archivedAt_id' },
   ]);
+}
+
+async function ensureOdometerReadings(db: Db) {
+  const properties = {
+    _id: { bsonType: 'objectId' },
+    vehicleId: { bsonType: 'objectId' },
+    value: { bsonType: 'long', minimum: 0, maximum: Long.fromNumber(Number.MAX_SAFE_INTEGER) },
+    actorId: { bsonType: 'objectId' },
+    recordedAt: { bsonType: 'date' },
+    effectiveAt: { bsonType: 'date' },
+    source: { bsonType: 'string', enum: ['initial', 'manual'] },
+  };
+  await ensureCollection(db, 'odometerReadings', {
+    validator: { $jsonSchema: { bsonType: 'object', additionalProperties: false, required: Object.keys(properties), properties } },
+    validationLevel: 'strict',
+    validationAction: 'error',
+  });
+  await db.collection('odometerReadings').createIndex(
+    { vehicleId: 1, recordedAt: 1, _id: 1 },
+    { name: 'odometerReadings_vehicle_recordedAt_id' },
+  );
 }
 
 async function main() {

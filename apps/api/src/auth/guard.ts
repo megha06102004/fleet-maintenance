@@ -1,3 +1,4 @@
+import { ObjectId } from 'mongodb';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { resolveSessionPrincipal } from './principal.ts';
 import type { Principal } from './principal.ts';
@@ -13,10 +14,21 @@ export function withPrincipal(deps: AuthDependencies | undefined, handle: Princi
     try {
       const principal = await resolveSessionPrincipal(deps.db, request.get('Cookie'));
       if (!principal) return problem(response, 'INVALID_SESSION');
+      response.locals.principal = principal;
       await handle(principal, request, response, next);
     } catch (error) {
       if (response.headersSent) return next(error);
       problem(response, 'INTERNAL_ERROR');
     }
   };
+}
+
+export function authenticatedPrincipal(response: Response): Principal {
+  const principal: unknown = response.locals.principal;
+  if (!principal || typeof principal !== 'object' || !('id' in principal) || !(principal.id instanceof ObjectId)
+      || !('role' in principal) || (principal.role !== 'manager' && principal.role !== 'technician')
+      || !('email' in principal) || typeof principal.email !== 'string') {
+    throw new TypeError('Authenticated principal is missing');
+  }
+  return { id: principal.id, email: principal.email, role: principal.role };
 }

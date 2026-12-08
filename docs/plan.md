@@ -13,7 +13,7 @@ The assignment's roughly 12 hours is a sizing guide, not an elapsed measurement.
 | FM-006: sign-in and runtime sessions | Establish identity before protected fleet routes; verify both roles, CSRF, expiry, and revocation on the replica set. | Hermes verified auth through Vite, including restart and database outage. Codex repeated the locked install, lint, typecheck, build, four smoke and eight MongoDB checks from a clean Git snapshot. Configured Vite and built Express both passed independent session checks. |
 | FM-007: authorization foundation | Resolve identity from the session and restrict record access before adding public fleet routes. | Hermes verified manager permissions, technician isolation, visible unassignment on the next fixture request, and rejection after logout. Codex repeated the clean suite and checked BSON predicates and the unchanged HTTP contract. Fleet routes will wire in this policy in later increments. |
 | FM-008: manager vehicle API | Add paged fleet reads, validated edits, and an archive/restore lifecycle before odometer and service history. | Hermes and Codex verified manager permissions, concurrent registration uniqueness, cursor pagination, BSON types, and idempotent archive/restore on MongoDB 8.0.38. A synthetic linked record survived archive and restore. |
-| FM-009: odometer updates and history | Add an atomic monotonic write; vehicle PATCH does not accept odometer changes yet. | Planned; fleet distance unit name and initial service baselines remain open. |
+| FM-009: odometer updates and history | Add an atomic monotonic write and append-only reading history before service thresholds. | Hermes verified conditional increases, equal and lower readings, concurrent writes, and rollback of a genuine increase plus initial create on MongoDB 8.0.38. The distance unit name and initial service baselines remain open. |
 | Service lifecycle, assignments and timeline | Needs vehicle baselines and agreed transitions; verify atomic completion and timeline. | Planned |
 | Search, filters and CSV | Needs stable service shape and viewer scope; verify paging, totals, CSV partial success and export access. | Planned |
 | Due reconciliation, alerts and dashboard | Needs lifecycle and alert policy; test both thresholds, dismissal across cycles, reporting counts and sleeping-host recovery. | Planned |
@@ -31,4 +31,6 @@ FM-006 was estimated at 25–35 minutes for implementation and independent revie
 
 FM-007 was estimated at 15–25 minutes for implementation and independent review. About 6 minutes elapsed from the Hermes handoff through verification. No time-driven cuts were made.
 
-FM-008 was estimated at 20–30 minutes for implementation and independent review. About 13 minutes elapsed from the Hermes handoff through verification, including the hosted CI repair. FM-009 will add odometer updates and FM-011 will add service history.
+FM-008 was estimated at 20–30 minutes for implementation and independent review. About 13 minutes elapsed from the Hermes handoff through verification, including the hosted CI repair.
+
+FM-009 was estimated at 20–30 minutes for implementation and independent review. About 13 minutes elapsed from Hermes handoff through independent verification. The clean snapshot and independent rollback, overlap, legacy-row and authorization checks passed. No time-driven cuts were made.

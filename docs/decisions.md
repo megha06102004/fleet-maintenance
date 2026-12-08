@@ -55,3 +55,9 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** Store a nullable archive timestamp and enforce canonical registration uniqueness across all vehicles. Hide archived rows in the default list; keep them readable and editable by manager ID lookup.
 - **Rejected:** Hard deletion or a partial unique index that allows another vehicle to reuse an archived registration.
 - **Why:** The vehicle ID and its references stay intact. Restore cannot conflict with a registration reused while archived, and retries already in the requested state do not rewrite timestamps.
+
+## Decision 10 — Conditional odometer update with transactional history
+
+- **Chose:** Increase the stored BSON long only when it is less than the proposed reading, and append the manual reading in the same snapshot transaction. Rely on the Node driver's `withTransaction` retries. Equal readings write no history.
+- **Rejected:** An in-callback retry loop, an unconditional snapshot write, and fabricating readings for vehicles created before the history collection existed.
+- **Why:** The predicate decides the committed order. A failed history insert rolls the vehicle write back, and a retried callback must not duplicate work from inside one snapshot. The current snapshot stays authoritative when no reading was recorded.

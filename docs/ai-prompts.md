@@ -195,3 +195,21 @@ After I pushed the earlier increments, GitHub Actions run `47994084888` passed i
 ### What I corrected and how
 
 The vehicle work started on the earlier fixture, so I asked Hermes to replay it over the CI repair and rerun the suite on MongoDB 8.0.38. Hermes preserved both prompt entries when their documentation edits overlapped and kept the vehicle change in its own commit. I checked that the vehicle commit is based on the green CI revision and that Graphify indexed the vehicle modules. I recorded the odometer edit and service-history endpoint work in their later milestones.
+
+## FM-009 — Odometer updates and history
+
+### Prompt
+
+> Implement monotonic odometer edits with a conditional MongoDB update and transactional reading history per /home/radical/.local/state/fleet-maintenance/FM-009-context.md. Verify concurrent writes and rollback on the replica set, then commit locally.
+
+### What I got
+
+Hermes added odometer edits to the manager PATCH and a repeatable migration for reading history. I reran the locked install, lint, typecheck, build, four HTTP smoke checks, and all 14 MongoDB checks from a clean Git snapshot. I validated the OpenAPI changes and confirmed the existing health and sign-in contracts stayed intact. On the built API, I checked that overlapping increases left the highest reading, equal retries created no duplicate history, and a lower reading rejected the entire edit, including metadata. I also verified that an older vehicle without history accepted its next increase and that manager and technician permissions held.
+
+### Review prompt
+
+> Prove rollback with a genuine increase on a separate vehicle after forcing the history insert to fail. Rely on the driver's transaction retries and remove the redundant in-snapshot retry loop.
+
+### What I corrected and how
+
+The first rollback test attempted to lower a vehicle that was already at the maximum, so the request stopped before the history insert. I asked Hermes to use a separate vehicle and remove the retry loop inside the transaction snapshot. In my independent check, I forced the history insert to fail during a valid increase and during vehicle creation. Both vehicle writes rolled back. I checked that Graphify indexed the odometer module and that generated graph files remained local.
