@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { request } from './session';
 import type { Identity } from './session';
+import { Fleet } from './fleet/fleet';
 
 const managerRoutes = [
   { hash: '#/dashboard', label: 'Dashboard' }, { hash: '#/vehicles', label: 'Vehicles' },
@@ -19,9 +20,12 @@ export function Shell({ identity, signingOut, message, onSignOut, onExpire, onRe
   const manager = identity.role === 'manager';
   const routes = manager ? managerRoutes : [technicianRoute];
   const [hash, setHash] = useState(() => window.location.hash);
-  const route = routes.find((item) => item.hash === hash) ?? (manager ? managerRoutes[0] : technicianRoute);
+  const vehicleId = manager ? /^#\/vehicles\/([a-f\d]{24})$(?![\s\S])/i.exec(hash)?.[1] : undefined;
+  const route = routes.find((item) => item.hash === (vehicleId ? '#/vehicles' : hash)) ?? (manager ? managerRoutes[0] : technicianRoute);
+  const location = vehicleId ? `${route.hash}/${vehicleId}` : route.hash;
   const heading = useRef<HTMLHeadingElement>(null);
   const [badge, setBadge] = useState<number | null>(null);
+  const [fleetVersion, setFleetVersion] = useState(0);
   const expire = useEffectEvent(() => onExpire(identity));
   const recheck = useEffectEvent(() => onRecheck(identity));
 
@@ -32,10 +36,10 @@ export function Shell({ identity, signingOut, message, onSignOut, onExpire, onRe
   }, []);
 
   useEffect(() => {
-    if (window.location.hash !== route.hash) window.history.replaceState(null, '', route.hash);
-  }, [hash, route.hash]);
+    if (window.location.hash !== location) window.history.replaceState(null, '', location);
+  }, [hash, location]);
 
-  useEffect(() => { heading.current?.focus(); }, [route.hash]);
+  useEffect(() => { heading.current?.focus(); }, [location]);
 
   useEffect(() => {
     if (signingOut) return;
@@ -74,7 +78,7 @@ export function Shell({ identity, signingOut, message, onSignOut, onExpire, onRe
       lifetime.abort();
       window.removeEventListener('focus', refreshBadge);
     };
-  }, [identity, manager, route.hash, signingOut]);
+  }, [identity, manager, location, signingOut, fleetVersion]);
 
   return (
     <>
@@ -102,7 +106,9 @@ export function Shell({ identity, signingOut, message, onSignOut, onExpire, onRe
           {message && <p className="problem" role="alert">{message}</p>}
           <p className="eyebrow">{manager ? 'Fleet workspace' : 'Technician workspace'}</p>
           <h1 ref={heading} tabIndex={-1}>{route.label}</h1>
-          <p>This screen is not available in this version.</p>
+          {manager && route.hash === '#/vehicles'
+            ? <Fleet id={vehicleId} onExpire={() => onExpire(identity)} onFleetChanged={() => setFleetVersion((value) => value + 1)} />
+            : <p>This screen is not available in this version.</p>}
         </main>
       </div>
     </>

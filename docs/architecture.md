@@ -168,7 +168,13 @@ The completion series uses valid `completedAt` on Completed records, includes th
 
 FM-021 bootstraps from the same-origin session endpoint before showing signed-in navigation. React keeps only the validated identity in memory; the browser holds the HttpOnly cookie. Login and logout use the existing mutation header. Requests have bounded waits, and pending operations cannot repopulate a superseded session. A failed logout keeps the last verified identity visible with a retry; a 401 returns to sign-in. Focus and navigation verify the active session again.
 
-Hash navigation uses a role-specific allowlist, so unsupported locations fall back without requiring server-side route rewrites. This controls presentation, not authorization. Managers see the overdue badge from the alert endpoint's `total`, not the number of returned items. It refreshes on entry, navigation, and focus; unavailable data is distinct from zero. Technicians never request the manager badge. The linked screens are placeholders in this increment.
+Hash navigation uses a role-specific allowlist, so unsupported locations fall back without requiring server-side route rewrites. This controls presentation, not authorization. Managers see the overdue badge from the alert endpoint's `total`, not the number of returned items. It refreshes on entry, navigation, and focus; unavailable data is distinct from zero. Technicians never request the manager badge. FM-021 left the linked feature screens as placeholders.
+
+## Manager fleet screen
+
+FM-022 connects the manager Vehicles route to the existing APIs. It uses server cursor pagination for the fleet and service history. The archived filter resets the page, and manager deep links open vehicle details and history regardless of archive state. The role-scoped shell mounts the fleet module only for managers.
+
+The vehicle form preserves drafts across rejected writes. It sends changed fields for an edit and revalidates affected data after successful writes. CSV import sends the selected file as raw UTF-8 CSV and displays the server's totals and row reasons. A response that cannot be confirmed tells the manager to check current mileage before retrying. Writes refresh the manager overdue badge as well as the selected fleet data.
 
 ## Proposed next pieces
 
@@ -187,4 +193,4 @@ Atlas Free plus a single Render Free web service is a candidate topology, not a 
 
 ## Scope boundaries
 
-FM-020 adds the dashboard API. Timeline endpoints, frontend workflows, and deployment are pending. The modular monolith avoids separate services and speculative caching so the core lifecycle and access rules can be proven first. Record stretch features and any cuts separately from deferred work.
+The fleet screen is connected. Service queue, timeline endpoints, dashboard and alert screens, and deployment are pending. The modular monolith avoids separate services and speculative caching so the core lifecycle and access rules can be proven first. Record stretch features and any cuts separately from deferred work.

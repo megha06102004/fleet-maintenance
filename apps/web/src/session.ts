@@ -7,10 +7,10 @@ type Session =
   | { kind: 'guest'; message?: string }
   | { kind: 'signed-in'; identity: Identity; signingOut?: boolean; message?: string };
 
-export function request(path: string, signal: AbortSignal, init?: RequestInit) {
+export function request(path: string, signal: AbortSignal, init?: RequestInit, timeoutMs = 8000) {
   return fetch(path, {
     ...init, credentials: 'same-origin', cache: 'no-store',
-    signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
   });
 }
 

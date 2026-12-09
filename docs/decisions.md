@@ -133,3 +133,9 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** Let the browser manage the HttpOnly cookie; derive the shell and its hash allowlist from the server-verified identity. Use the alert API's total and distinguish an unavailable badge from zero.
 - **Rejected:** Persisting credentials, tokens, or roles in browser storage; treating navigation visibility as authorization; showing signed-out UI before a logout is confirmed.
 - **Why:** Reload and revocation must reflect server state. Hash routes work with both existing origins without rewrites, and truthful failure states let the user recover.
+
+## Decision 23 — Keep fleet pagination and CSV results server-backed
+
+- **Chose:** Use saved cursors to navigate bounded fleet and history pages, and refresh affected reads after a successful mutation. Render the CSV report exactly as the server classified each row.
+- **Rejected:** Loading the entire fleet into the browser or inferring row outcomes from the HTTP status alone.
+- **Why:** The server owns archive visibility, odometer monotonicity, and partial success. Explicit revalidation keeps browser state aligned with those rules.

@@ -419,3 +419,19 @@ The clean snapshot passed the locked install, lint, typecheck, build, four smoke
 ### What I corrected and how
 
 The first clean build found TypeScript extensions in Vite imports. Hermes switched to extensionless imports, then corrected the development smoke test to follow the session module while the production test still checked the bundle. My first badge check read the parent link's joined text and missed the count. I switched it to the badge's accessibility label and reran Chrome. Hermes also added the count to the alert link's accessible name.
+
+## FM-022 — Manager vehicle workflows
+
+### Prompt
+
+> Connect the manager vehicle workflows as a React vertical slice per /home/radical/.local/state/fleet-maintenance/FM-022-context.md. Verify cursor pagination, archived history, and mixed CSV results in Chrome, then commit locally.
+
+### What I got
+
+Hermes connected the manager's fleet list, vehicle forms, archive and restore actions, service history, and CSV import to the existing APIs. Through the built application in Chrome, I crossed the 25-row fleet page boundary, visited vehicle details directly, checked history after archive, and confirmed restore. I created a vehicle, verified the server rejected a lower odometer without clearing the draft, then saved a higher reading. A raw CSV upload returned one updated, one unchanged, and one rejected row. I verified the persisted mileage, the 360 px layout, and technician fallback from a manager deep link without fleet requests.
+
+Hermes separately verified pagination of 26 history records and the duplicate-registration error in Chrome. I ran the locked install, lint, typecheck, build, four HTTP smoke tests, and all 43 MongoDB checks with the restricted runtime fixture. The OpenAPI contract stayed byte-for-byte intact, and I refreshed Graphify locally.
+
+### What I corrected and how
+
+I adjusted the browser check to use the editor already visible on the detail page. I also reloaded the active list on page one after archiving, so pagination could not hide the archived row and make the test pass by accident. Hermes hit HTTP 429 after its browser checks and before committing. I matched the staged source to my passing snapshot, finished the assignment docs, and made the local commit.

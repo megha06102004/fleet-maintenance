@@ -26,6 +26,7 @@ The assignment's roughly 12 hours is a sizing guide, not an elapsed measurement.
 | FM-019: overdue alerts | Check grace boundaries, scoped dismissal, and consistent list and badge totals. | Hermes passed the focused tests. Codex verified 40 MongoDB checks with the restricted role and a later alert after real lifecycle completion. |
 | FM-020: dashboard | Verify fleet metrics, UTC week boundaries, and eight weeks of completions. | Hermes and Codex verified snapshot consistency, distinct active-vehicle counts, technician paging, and eight UTC weeks. All 43 MongoDB checks passed with the authenticated runtime role. |
 | FM-021: signed-in React shell | Verify browser session restore, role navigation, sign-out, and manager badge. | Codex verified both roles at desktop and mobile widths in Chrome, the 43-check MongoDB suite, and four HTTP smoke tests. |
+| FM-022: manager fleet screen | Verify cursor paging, archived history, vehicle edits, and mixed CSV results. | Hermes and Codex verified both roles in Chrome. The clean snapshot passed four smoke tests and 43 MongoDB checks. |
 | End-to-end, seed and release | Verify the [ten goals](project-context.md), both demo roles, live URL and submission checklist; human decides publication. | Planned |
 
 ## Actual cuts and deferred work
@@ -63,3 +64,5 @@ FM-017 was estimated at 25–35 minutes. The initial Hermes run ended after abou
 FM-018 was estimated at 25–35 minutes. About 8 minutes elapsed from the Hermes handoff through independent verification.
 
 FM-019 was estimated at 25–35 minutes. Hermes passed the focused tests before the provider limit interrupted its run. Independent verification and documentation resumed in the next session.
+
+FM-022 was estimated at 25–35 minutes. Hermes reported the provider limit after about six minutes of work and browser verification. Codex finished the documentation and committed the reviewed snapshot on resumption.
