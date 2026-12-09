@@ -163,3 +163,9 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** Seed missing demo identities in one transaction, with stable ids and a dedicated `fleet_demo` database name. A later run keeps existing records, baselines, timeline rows, and password hashes. The browser suite injects one overdue clock and reconciles only the completed vehicle at that clock.
 - **Rejected:** Resetting the demo database on every run, inventing a second user identity, or backdating a completion against the wall clock so a fleet-wide catch-up happens to look overdue.
 - **Why:** A demo that people have already used must not lose that work, and a browser proof has to follow the same clock the mounted app uses.
+
+## Decision 28 — Keep liveness free of the database
+
+- **Chose:** Leave `GET /api/v1/health` as a process check. Add `GET /api/v1/ready` as a 1500 ms primary ping on the existing runtime role, cancelled by the response closing before it finishes or by that deadline.
+- **Rejected:** Treating `IncomingMessage` close as a client disconnect, changing the application-wide socket timeout, or reporting ready from a cached probe.
+- **Why:** A completed request body also closes the incoming message. Readiness has to finish for that request, while a disconnected response or a stalled primary must not hold the check open. Driver 7.10's command options expose `AbortSignal`, not `maxTimeMS`.

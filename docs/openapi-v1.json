@@ -20,7 +20,10 @@
         "responses": {
           "200": {
             "description": "A bounded page; nextCursor is null when there is no next page.",
-            "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+            "headers": {
+          "Cache-Control": { "$ref": "#/components/headers/NoStore" },
+          "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+        },
             "content": { "application/json": { "schema": {
               "type": "object", "additionalProperties": false, "required": ["items", "nextCursor"],
               "properties": {
@@ -91,7 +94,10 @@
         "responses": {
           "200": {
             "description": "One outcome per logical data record, even if all rows are rejected. Only rejected rows have a code.",
-            "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+            "headers": {
+          "Cache-Control": { "$ref": "#/components/headers/NoStore" },
+          "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+        },
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OdometerImportResult" } } }
           },
           "400": { "$ref": "#/components/responses/VehicleProblem", "description": "INVALID_ODOMETER_CSV: invalid UTF-8, malformed quoting, wrong header, or no data records." },
@@ -210,7 +216,10 @@
         "responses": {
           "200": {
             "description": "Legacy cursor page or query-mode page, selected by query parameters.",
-            "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+            "headers": {
+          "Cache-Control": { "$ref": "#/components/headers/NoStore" },
+          "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+        },
             "content": { "application/json": { "schema": { "oneOf": [
               { "$ref": "#/components/schemas/ServiceRecordList" },
               { "$ref": "#/components/schemas/ServiceRecordQueryPage" }
@@ -371,7 +380,10 @@
         "responses": {
           "200": {
             "description": "One page of assignments.",
-            "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+            "headers": {
+          "Cache-Control": { "$ref": "#/components/headers/NoStore" },
+          "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+        },
             "content": { "application/json": { "schema": {
               "type": "object", "additionalProperties": false, "required": ["items", "nextCursor"],
               "properties": {
@@ -535,7 +547,10 @@
         "responses": {
           "200": {
             "description": "Page of overdue alerts and the total before paging.",
-            "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+            "headers": {
+          "Cache-Control": { "$ref": "#/components/headers/NoStore" },
+          "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+        },
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OverdueAlertPage" } } }
           },
           "400": { "$ref": "#/components/responses/VehicleProblem", "description": "INVALID_ALERT_QUERY." },
@@ -597,7 +612,8 @@
           "200": {
             "description": "The HTTP API is responding.",
             "headers": {
-              "Cache-Control": { "schema": { "type": "string", "const": "no-store" } }
+              "Cache-Control": { "schema": { "type": "string", "const": "no-store" } },
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
             },
             "content": {
               "application/json": {
@@ -613,6 +629,7 @@
           },
           "400": {
             "description": "The request supplied a query parameter.",
+            "headers": { "X-Request-ID": { "$ref": "#/components/headers/RequestId" } },
             "content": {
               "application/problem+json": {
                 "schema": { "$ref": "#/components/schemas/Problem" },
@@ -622,6 +639,69 @@
                   "status": 400,
                   "code": "INVALID_QUERY",
                   "detail": "This endpoint does not accept query parameters."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ready": {
+      "get": {
+        "operationId": "getReady",
+        "summary": "Check primary database readiness",
+        "description": "Public readiness check, distinct from liveness. Returns ready only when the configured runtime database's primary answers a read-only ping before the 1500 ms deadline. Missing configuration, cancellation, timeout, and probe errors use the same NOT_READY problem. The result is not cached. No migrations or writes are performed. No query parameters are accepted; an empty query is allowed.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The configured primary answered a read-only ping within the deadline.",
+            "headers": {
+              "Cache-Control": { "schema": { "type": "string", "const": "no-store" } },
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["status"],
+                  "properties": { "status": { "type": "string", "const": "ready" } },
+                  "additionalProperties": false
+                },
+                "example": { "status": "ready" }
+              }
+            }
+          },
+          "400": {
+            "description": "The request supplied a query parameter.",
+            "headers": { "X-Request-ID": { "$ref": "#/components/headers/RequestId" } },
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Bad Request",
+                  "status": 400,
+                  "code": "INVALID_QUERY",
+                  "detail": "This endpoint does not accept query parameters."
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "NOT_READY. Configuration is absent, the deadline elapsed, or the primary ping failed. The detail is fixed and contains no configuration or database identity.",
+            "headers": {
+              "Cache-Control": { "schema": { "type": "string", "const": "no-store" } },
+              "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Service Unavailable",
+                  "status": 503,
+                  "code": "NOT_READY",
+                  "detail": "The service is not ready."
                 }
               }
             }
@@ -726,6 +806,10 @@
     },
     "headers": {
       "NoStore": { "schema": { "type": "string", "const": "no-store" } },
+      "RequestId": {
+        "description": "Server-generated UUID for this API response. A client-supplied X-Request-ID is ignored.",
+        "schema": { "type": "string", "format": "uuid" }
+      },
       "SessionCookie": {
         "description": "Host-only fleet_session; HttpOnly, SameSite=Lax, Path=/; Secure unless configured for loopback HTTP.",
         "schema": { "type": "string" }
@@ -734,32 +818,50 @@
     "responses": {
       "VehicleView": {
         "description": "Current vehicle representation.",
-        "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+        "headers": {
+          "Cache-Control": { "$ref": "#/components/headers/NoStore" },
+          "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+        },
         "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Vehicle" } } }
       },
       "VehicleProblem": {
         "description": "A vehicle API problem. Mutation requests require X-Fleet-Request: 1 and an exact APP_ORIGIN match when Origin is supplied.",
-        "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+        "headers": {
+          "Cache-Control": { "$ref": "#/components/headers/NoStore" },
+          "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+        },
         "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
       },
       "CurrentIdentity": {
         "description": "Current user's identity and role.",
-        "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+        "headers": {
+          "Cache-Control": { "$ref": "#/components/headers/NoStore" },
+          "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+        },
         "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Identity" } } }
       },
       "AuthProblem": {
         "description": "An authentication problem.",
-        "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+        "headers": {
+          "Cache-Control": { "$ref": "#/components/headers/NoStore" },
+          "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+        },
         "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } }
       },
       "ServiceRecordView": {
         "description": "A manual service record. Status due is the initial state, not a threshold result.",
-        "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+        "headers": {
+          "Cache-Control": { "$ref": "#/components/headers/NoStore" },
+          "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+        },
         "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ServiceRecord" } } }
       },
       "ServiceRecordPage": {
         "description": "One page of service records for a vehicle, newest ID first.",
-        "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } },
+        "headers": {
+          "Cache-Control": { "$ref": "#/components/headers/NoStore" },
+          "X-Request-ID": { "$ref": "#/components/headers/RequestId" }
+        },
         "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ServiceRecordList" } } }
       }
     },

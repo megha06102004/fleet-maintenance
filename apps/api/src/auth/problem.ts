@@ -8,6 +8,7 @@ const problems = {
   BODY_TOO_LARGE: [413, 'Content Too Large', 'The request body exceeds 4 KiB.'],
   UNSUPPORTED_MEDIA_TYPE: [415, 'Unsupported Media Type', 'Send an uncompressed application/json body in UTF-8.'],
   AUTH_UNAVAILABLE: [503, 'Service Unavailable', 'Authentication is temporarily unavailable.'],
+  NOT_READY: [503, 'Service Unavailable', 'The service is not ready.'],
   INTERNAL_ERROR: [500, 'Internal Server Error', 'The request could not be completed.'],
   FORBIDDEN: [403, 'Forbidden', 'The caller does not have permission for this operation.'],
   INVALID_VEHICLE: [400, 'Bad Request', 'Provide valid vehicle fields.'],

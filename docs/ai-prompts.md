@@ -553,3 +553,31 @@ The final snapshot passed a locked install, lint, typecheck, build, four HTTP sm
 ### Browser corrections
 
 My first clean lint run found browser globals in the Node test. The initial Chrome run also showed that a fresh assignment was absent from an already-open technician queue. I asked Hermes to use lint-safe browser evaluation, scope each assertion to the active form or record, and explicitly reload the technician after booking. The revised run verified the assignment before starting work and completed the full workflow.
+
+## FM-026 — Readiness and correlated logs
+
+### Prompt
+
+> Add bounded database readiness and request correlation per /home/radical/.local/state/fleet-maintenance/FM-026-context.md. Verify liveness during a MongoDB outage, sanitized structured logs, and request IDs across API responses, then commit locally.
+
+### Review prompts
+
+> Tie readiness cancellation to ServerResponse close. IncomingMessage close can mean the request was fully read. Keep the probe active until the deadline or response disconnect, and verify that a completed request body still receives its readiness result.
+
+> Correct request log severity based on evidence from the Chrome regression. Log an early client close without a sent 5xx at info, keep sent 5xx at error, and verify one correlated record per request before amending the local FM-026 commit.
+
+### Hermes implementation
+
+Hermes added public `GET` and `HEAD /api/v1/ready` beside liveness. The probe uses the existing runtime database and a read-only primary ping. Driver 7.10 command options accept `AbortSignal`, not `maxTimeMS`, so the 1500 ms deadline races that signal. Cancellation follows `ServerResponse` close before the response finishes. A fully read request body no longer cancels the probe. Missing configuration, timeout, and probe errors share one `NOT_READY` problem. API responses carry a server-generated `X-Request-ID` and ignore a client value. A sent 5xx is one `error` record. An early client close without a sent 5xx is one `info` record. Unexpected errors use `INTERNAL_ERROR` and do not echo the thrown message.
+
+A completed request body still received `{ "status": "ready" }` after the incoming message closed. A stalled disposable listener returned `NOT_READY` in about 1.5 seconds while `/api/v1/health` stayed `ok`. The restricted `fleetRuntime` role answered the primary ping on a disposable database. Request IDs differed across health, readiness, HEAD, and the API 404, and the client-supplied ID was ignored. The failure and disconnect records contained the request ID and static route template, not the thrown URI or query. A sent 500 stayed one `error` record. A client close before headers, and a close after a sent 200, each stayed one `info` record. Lint passed. Graphify 0.9.54 refreshed the local AST graph to 931 nodes, 1785 edges, and 63 communities. Independent review is separate.
+
+### Independent verification
+
+I used the provisioned MongoDB runtime role through a loopback proxy. I confirmed the configured app reported ready, then withheld MongoDB traffic. A connected probe failed immediately and a cold probe returned 503 at the 1.5-second deadline. Liveness stayed at 200, and readiness recovered on the same listener once I restored traffic. A simulated MongoDB reply after the deadline stayed a 503 with one log. I checked bodyless HEAD responses and unique server IDs on success, invalid query, API 404 and readiness failures. The 503 log matched its response ID and excluded the test markers in request data and MongoDB configuration. A client disconnect cancelled the probe and produced one structured log.
+
+I ran a locked install, lint, typecheck, build, four smoke checks, 55 MongoDB tests with the authenticated fixture, and the existing Playwright journey. I verified that the OpenAPI additions preserved the prior response contracts and that the lockfile was unchanged. Graphify 0.9.54 indexed readiness and request correlation after the local refresh.
+
+### What I corrected and how
+
+I asked Hermes to use the response close event to cancel readiness. The incoming request close event also fires when Node finishes reading a request, so it can cancel a valid probe. The mounted regression verified that a fully consumed request still receives its readiness response. My independent disconnect fixture initially failed at app startup because it lacked the collection method used by the auth router. I supplied that method and reran the check. The Chrome regression exposed ordinary browser navigation logging at error severity. I asked Hermes to record those closes at info and reserve error for a sent 5xx. I checked both levels in the final regression.
