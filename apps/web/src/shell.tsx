@@ -2,6 +2,8 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { request } from './session';
 import type { Identity } from './session';
 import { Fleet } from './fleet/fleet';
+import { rawHash } from './services/hash';
+import { Queue } from './services/queue';
 
 const managerRoutes = [
   { hash: '#/dashboard', label: 'Dashboard' }, { hash: '#/vehicles', label: 'Vehicles' },
@@ -19,27 +21,47 @@ export function Shell({ identity, signingOut, message, onSignOut, onExpire, onRe
 }) {
   const manager = identity.role === 'manager';
   const routes = manager ? managerRoutes : [technicianRoute];
-  const [hash, setHash] = useState(() => window.location.hash);
-  const vehicleId = manager ? /^#\/vehicles\/([a-f\d]{24})$(?![\s\S])/i.exec(hash)?.[1] : undefined;
-  const route = routes.find((item) => item.hash === (vehicleId ? '#/vehicles' : hash)) ?? (manager ? managerRoutes[0] : technicianRoute);
+  const [hash, setHash] = useState(() => rawHash() || window.location.hash);
+  const [activity, setActivity] = useState(0);
+  const [nav, setNav] = useState(0);
+  const serviceBase = manager ? '#/service-records' : '#/my-service-records';
+  const path = `#${hash.replace(/^#/, '').split('?')[0]}`;
+  const serviceMatch = new RegExp(`^${serviceBase}(?:/([a-fA-F0-9]{24}))?$`, 'i').exec(path);
+  const serviceId = serviceMatch?.[1]?.toLowerCase();
+  const onService = !!serviceMatch;
+  const vehicleId = manager && !onService ? /^#\/vehicles\/([a-f\d]{24})$/i.exec(hash)?.[1] : undefined;
+  const route = onService
+    ? routes.find((item) => item.hash === serviceBase) ?? routes[0]
+    : routes.find((item) => item.hash === (vehicleId ? '#/vehicles' : hash)) ?? (manager ? managerRoutes[0] : technicianRoute);
   const location = vehicleId ? `${route.hash}/${vehicleId}` : route.hash;
+  const focusKey = onService ? `${serviceBase}${serviceId ? `/${serviceId}` : ''}` : location;
   const heading = useRef<HTMLHeadingElement>(null);
   const [badge, setBadge] = useState<number | null>(null);
-  const [fleetVersion, setFleetVersion] = useState(0);
   const expire = useEffectEvent(() => onExpire(identity));
   const recheck = useEffectEvent(() => onRecheck(identity));
 
   useEffect(() => {
-    const changed = () => setHash(window.location.hash);
+    const changed = () => {
+      setHash(rawHash() || window.location.hash);
+      setNav((value) => value + 1);
+    };
     window.addEventListener('hashchange', changed);
-    return () => window.removeEventListener('hashchange', changed);
+    window.addEventListener('popstate', changed);
+    return () => {
+      window.removeEventListener('hashchange', changed);
+      window.removeEventListener('popstate', changed);
+    };
   }, []);
 
   useEffect(() => {
-    if (window.location.hash !== location) window.history.replaceState(null, '', location);
-  }, [hash, location]);
+    if (onService) return;
+    if ((rawHash() || window.location.hash) !== location) {
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${location}`);
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    }
+  }, [hash, location, onService]);
 
-  useEffect(() => { heading.current?.focus(); }, [location]);
+  useEffect(() => { heading.current?.focus(); }, [focusKey]);
 
   useEffect(() => {
     if (signingOut) return;
@@ -78,7 +100,7 @@ export function Shell({ identity, signingOut, message, onSignOut, onExpire, onRe
       lifetime.abort();
       window.removeEventListener('focus', refreshBadge);
     };
-  }, [identity, manager, location, signingOut, fleetVersion]);
+  }, [identity, manager, location, signingOut, activity]);
 
   return (
     <>
@@ -107,8 +129,10 @@ export function Shell({ identity, signingOut, message, onSignOut, onExpire, onRe
           <p className="eyebrow">{manager ? 'Fleet workspace' : 'Technician workspace'}</p>
           <h1 ref={heading} tabIndex={-1}>{route.label}</h1>
           {manager && route.hash === '#/vehicles'
-            ? <Fleet id={vehicleId} onExpire={() => onExpire(identity)} onFleetChanged={() => setFleetVersion((value) => value + 1)} />
-            : <p>This screen is not available in this version.</p>}
+            ? <Fleet id={vehicleId} onExpire={() => onExpire(identity)} onFleetChanged={() => setActivity((value) => value + 1)} />
+            : onService
+              ? <Queue manager={manager} nav={nav} onExpire={() => onExpire(identity)} onChanged={() => setActivity((value) => value + 1)} />
+              : <p>This screen is not available in this version.</p>}
         </main>
       </div>
     </>

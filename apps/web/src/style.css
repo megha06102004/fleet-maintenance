@@ -31,13 +31,13 @@ form button { margin-top: .5rem; }
 .account-info span { color: #47605d; }
 .secondary { background: white; color: #174e45; border-color: #77918a; white-space: nowrap; }
 .secondary:hover:not(:disabled) { background: #e5f1ec; }
-.workspace { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 1rem; max-width: 88rem; margin: auto; padding: clamp(1rem, 4vw, 3rem); }
+.workspace { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 1rem; max-width: 88rem; margin: auto; padding: clamp(1rem, 4vw, 3rem); min-width: 0; }
 nav { display: flex; flex-direction: column; align-items: stretch; gap: .3rem; }
 nav a { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 2.65rem; padding: .45rem .75rem; color: #244941; border-radius: .5rem; text-decoration: none; }
 nav a:hover, nav a[aria-current] { background: #dcece4; }
 nav a[aria-current] { font-weight: 750; text-decoration: underline; text-underline-offset: .2em; }
 .badge { background: #075c4f; color: white; border-radius: 1rem; padding: .05rem .5rem; font-size: .8rem; font-variant-numeric: tabular-nums; }
-.page { min-height: 14rem; }
+.page { min-height: 14rem; min-width: 0; }
 .eyebrow { margin-top: 0; text-transform: uppercase; letter-spacing: .09em; font-size: .8rem; font-weight: 750; }
 @media (max-width: 42rem) {
   .workspace { grid-template-columns: minmax(0, 1fr); }

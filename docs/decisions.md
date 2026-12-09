@@ -145,3 +145,9 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** Use current record visibility for timeline reads and notes. Read the timeline and its scope in one snapshot, and allocate note sequences through the existing version fence.
 - **Rejected:** Counting events to allocate sequences, filling timeline gaps, or editing notes after submission.
 - **Why:** Concurrent notes and assignment changes have one write order, and a failed append must leave no timestamp or version change. Gaps are legitimate when a write had no corresponding event.
+
+## Decision 25 — Keep the service queue on the server page contract
+
+- **Chose:** Store filters and the selected record in the role-specific hash, always request numbered pages, and cap navigation at page 1000. Restore a selected technician from that URL even when the current directory page does not include them. Refresh only after a response body is fully read; clear a still-mounted form if navigation aborts the write.
+- **Rejected:** Loading every vehicle or technician into the browser, treating a hidden filter option as the lifecycle status, or resetting the form from `event.currentTarget` after the submit handler returns.
+- **Why:** The server owns scope, totals, and the page limit. The hash has to survive reload and back without a second client-side dataset, and an aborted body is not confirmation that the write committed.

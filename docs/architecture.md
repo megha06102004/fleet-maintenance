@@ -182,6 +182,14 @@ FM-023A exposes the append-only timeline to managers and currently assigned tech
 
 The note POST uses this same visibility rule, with same-origin checks and strict UTF-8 JSON up to 25 KiB on this route only. A note and its service record version and update timestamp commit together. Unassignment contends on the same record, so a retried note checks current assignment before writing. Notes have no edit/delete API. Distinct successful POSTs create distinct notes; after a timeout or cancellation, check the timeline before retrying because the first write may have committed.
 
+## Service work queue
+
+FM-023 connects the existing service-record APIs to the role-specific hash routes. Managers use `#/service-records` and technicians use `#/my-service-records`. Filters, page, and the selected record stay in that hash so back, reload, and shared links reopen the same view. A cross-role hash falls back to the signed-in role's route. Every list request sends a page number, so the client stays on the numbered contract and does not use the legacy cursor response.
+
+Both roles can filter by vehicle ID and status. A manager can also filter by a technician chosen from one paged dashboard directory, and that choice remains selected after reload or when the directory page changes. The queue does not load the whole fleet or a technician credential. Vehicle registration comes from the manager's paged vehicle directory; otherwise the screen shows the vehicle ID. Technicians do not call the vehicle, dashboard, assignment, or alert endpoints.
+
+Managers create a record for a selected vehicle, page assignments, and book a Due record with a UTC schedule and a technician from that same directory. Assigned technicians edit the description, start Booked work, and complete In Service work with a UTC time and odometer. Datetime fields are labeled UTC and sent without applying the browser timezone. Both roles read the sequence-paged timeline as text and append notes. There is no note edit or delete control. A confirmed write refreshes the list, detail, roster, and timeline; an aborted response body does not. The manager badge refreshes after a successful mutation.
+
 ## Proposed next pieces
 
 Add identity, fleet, servicing, and reporting modules only as their behavior lands. Express will own validation and authorization; the client will never connect directly to MongoDB. The migration and integration suite use the official MongoDB Node.js driver, pinned at 7.10.0 in the API workspace.
@@ -190,13 +198,13 @@ Apply the same authorization scope to details, lists, totals, timelines, and oth
 
 Atlas Free plus a single Render Free web service is a candidate topology, not a deployment decision. Check runtime compatibility, transaction support, scoped database roles, and wake behavior before provisioning. Report cold-start behavior separately from steady-state performance.
 
-## Proposed request path: complete a service
+## Completing a service
 
-1. The client submits a completion request to Express with the record version and completion details.
-2. Express validates the session, request, role, and current assignment as applicable. It permits completion only from In Service and explains illegal transitions. The exact permission matrix and stale-reading policy are open.
-3. The service uses a version-guarded MongoDB transaction to write Completed, reset both vehicle service baselines, and append the actor and old/new values to the timeline. Coordinate concurrent assignment changes if they invalidate authorization. Keep retryable writes free of external side effects.
-4. After commit the API returns the result; the client refreshes the record, vehicle history, and affected dashboard/alert data. Verify the path for both roles and for conflicting writes.
+1. The technician opens an assigned In Service record from the queue. The form sends the UTC completion time and odometer to `POST /api/v1/service-records/:id/complete` with the same-origin request header.
+2. Express resolves the session and checks the role, assignment, current status and completion input. It returns a readable error for an invalid transition, future completion time, or regressing baseline.
+3. MongoDB commits the version-guarded transition, both vehicle service baselines and the status event in one transaction. The transaction preserves a newer vehicle odometer and appends a mileage reading when completion advances it.
+4. Express returns the completed record. The React queue refreshes the list, selected record and timeline. The Chrome review verified the stored completion, odometer and lifecycle events.
 
 ## Scope boundaries
 
-The fleet screen is connected and the timeline API is available. Service queue, timeline presentation, dashboard and alert screens, and deployment are pending. The modular monolith avoids separate services and speculative caching so the core lifecycle and access rules can be proven first. Record stretch features and any cuts separately from deferred work.
+The fleet screen and service queue are connected. Dashboard and alert screens, service-history export in the browser, and deployment are pending. The modular monolith avoids separate services and speculative caching so the core lifecycle and access rules can be proven first. Record stretch features and any cuts separately from deferred work.

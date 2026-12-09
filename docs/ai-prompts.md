@@ -451,3 +451,31 @@ Hermes's mounted race test also held a note request after its authorization read
 ### What I corrected and how
 
 The first focused test returned 404 before the timeline route was mounted. The first clean run then found an unused field in a legacy-record test fixture. Hermes changed the fixture to project out that field at the database, and I reran the clean snapshot. I also narrowed my cache-header assertion to the supported endpoints after checking that an unsupported note edit returns the standard route-level 404.
+
+## FM-023 — Service work queue
+
+### Prompt
+
+> Build the React service queue with URL-backed filters and role-scoped lifecycle controls per /home/radical/.local/state/fleet-maintenance/FM-023-context.md. Wire assignments and append-only timeline, verify both roles in Chrome, then commit locally.
+
+### Review prompts
+
+> Fix the service queue’s URL and navigation consistency before committing. Restore the selected technician after reload or directory paging, cap Next at the API’s page 1000, and prevent mutation callbacks after navigation aborts their response body.
+
+> Fix async form mutation teardown before committing. I reproduced a 200 booking that never refreshed because React clears event.currentTarget after dispatch. Capture the form synchronously in booking and completion, and clear the mounted form’s busy state after navigation aborts its write.
+
+### Hermes implementation
+
+Hermes connected the manager and technician service queues to the existing APIs. Filters, page, and the selected record stay in the role-specific hash. Managers create, assign, and book; assigned technicians edit, start, and complete. Both roles read the sequence timeline and append notes. A confirmed write refreshes the queue; an aborted response body does not, and a still-mounted form clears its busy state. Booking and completion capture the form before the request returns.
+
+Chrome checked both roles, including cross-vehicle technician scope, deep-link reload, back, the page 1000 cap, a restored technician filter, booking refresh, start, completion, notes, and the 360 px layout. Technicians did not call the vehicle or dashboard endpoints. The locked install, lint, typecheck, build, four smoke tests, and all 46 MongoDB checks passed with the authenticated fixture. OpenAPI was unchanged. Graphify 0.9.54 refreshed the local AST graph to 797 nodes, 1523 edges, and 51 communities. Independent review is separate.
+
+### What I got
+
+Hermes connected the manager and technician queues to the existing Express routes. In Chrome with the restricted MongoDB runtime role, I opened work on two vehicles through the same technician queue and confirmed that unassigned work stayed out of the results. I verified server-side search, numbered pages, back and reload, and the selected technician after reload. As manager, I created a record and added and removed an assignment, then booked another record. As technician, I changed its description, started it, and completed it. I checked the stored completion, odometer and three lifecycle events. I also appended a note, read it as the assigned technician, and checked the layout at 360 pixels.
+
+I ran the locked install, lint, typecheck, build, four smoke tests, and all 46 MongoDB checks from a clean snapshot with the authenticated fixture. I matched the source to the reviewed tree, verified that the OpenAPI contract and lockfile matched the baseline byte for byte, and confirmed that Graphify 0.9.54 indexed the queue source after the local refresh.
+
+### What I corrected and how
+
+My first Chrome check selected a hidden status filter option. After I scoped the check to rendered content, I reproduced a successful booking response that never refreshed the screen. I traced it to the asynchronous form callback reading React's cleared currentTarget. Hermes captured the form while the handler was running and made the matching completion repair. I also asked Hermes to restore the technician filter from the hash, stop pagination at the API limit, and settle the form state when navigation aborts a write.

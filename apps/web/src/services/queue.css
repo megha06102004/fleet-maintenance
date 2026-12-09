@@ -1,0 +1,27 @@
+.queue { min-width: 0; }
+.queue h2, .queue h3 { margin: 0; line-height: 1.25; }
+.queue-section { margin-block-start: 1.2rem; padding-block-start: 1rem; border-block-start: 1px solid #d3e0db; }
+.queue form, .queue-actions, .queue-pager { display: flex; flex-wrap: wrap; align-items: end; gap: .65rem; min-width: 0; }
+.queue form { margin-top: 0; }
+.queue label { font-weight: 650; }
+.queue input, .queue select, .queue textarea {
+  display: block; width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box;
+  border: 1px solid #77918a; border-radius: .5rem; padding: .55rem .7rem; color: inherit; background: white; font: inherit;
+}
+.queue textarea { min-height: 5.5rem; resize: vertical; }
+.queue-field { flex: 1 1 12rem; min-width: 0; }
+.queue-list, .timeline { display: grid; gap: .6rem; padding: 0; margin: .8rem 0; }
+.queue-list li, .timeline li {
+  list-style: none; border: 1px solid #d3e0db; border-radius: .5rem; padding: .75rem; min-width: 0; overflow-wrap: anywhere;
+}
+.queue a { color: #075c4f; text-underline-offset: .18em; }
+.queue-meta, .queue-facts { display: flex; flex-wrap: wrap; gap: .35rem .9rem; margin: .35rem 0 0; color: #47605d; font-size: .9rem; }
+.queue-facts { margin: 0; }
+.queue-facts div { min-width: 0; }
+.queue-facts dt { font-weight: 650; }
+.queue-facts dd { margin: 0; }
+.status {
+  display: inline-block; border-radius: .4rem; padding: .05rem .4rem; background: #e5f1ec; color: #155a4e; font-size: .86rem; font-weight: 650;
+}
+.note-text, .queue-list p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.queue-help { margin: 0; font-size: .85rem; }
