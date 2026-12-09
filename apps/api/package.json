@@ -6,6 +6,7 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc",
     "db:migrate": "node src/db/migrate.ts",
+    "db:seed-demo": "node src/db/seed-demo.ts",
     "db:provision-role": "node src/db/provision-role.ts",
     "test:mongo": "node --test test/*.test.mjs"
   },

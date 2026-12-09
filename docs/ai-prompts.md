@@ -505,3 +505,51 @@ I repeated the locked install, lint, typecheck, build, four smoke tests and all 
 ### What I corrected and how
 
 My first CSV assertion missed the endpoint's quotes around text fields. I matched the documented CSV format and verified the file from Chrome. I also found that dismissal moved back based on the old page contents. I asked Hermes to use the refreshed server page after a 204 or a stale 404, then verified both cases and confirmed that concurrent arrivals preserve a still-populated page.
+
+## FM-025 — Demo seed and browser evidence
+
+### Prompt
+
+> Add an idempotent demo seed and isolated Playwright journeys per /home/radical/.local/state/fleet-maintenance/FM-025-context.md. Verify both roles on a disposable MongoDB replica set, map evidence to all ten README goals, then commit locally.
+
+### Review prompts
+
+> Fix demo history referential consistency. A fresh seed failed because event IDs use record suffix plus sequence and collide across records. Encode the pair without collisions, and ensure completed records have ordered lifecycle events and each vehicle odometer matches its latest reading.
+
+> Harden demo seed target validation at the write boundary. Reject a non-demo database from the exported seed function, fail closed on reserved record IDs with mismatched vehicles, and sanitize MongoClient constructor failures so malformed URIs cannot reach stderr.
+
+### What I got
+
+Hermes drafted the seed command and focused seed tests. Grok 4.7 reached the xAI spending limit before Hermes added the browser journeys or committed the increment. The FM-024 baseline passed four smoke tests and 46 MongoDB checks.
+
+### What I corrected and how
+
+I identified overlapping timeline event IDs and asked Hermes to encode the record and sequence independently. Hermes also added target and collision checks. I traced the first CLI failure to a TypeScript parameter property before the command reached the database. The clean build reproduced the same problem under the repository's erasable syntax setting. I changed only that syntax in a disposable snapshot. That build and the independent seed checks passed, including atomic conflict handling and preserving exercised data on reruns. Those changes were pending when Grok reached its spending limit.
+
+### Review prompts
+
+> Resume FM-025 from the saved worktree and checkpoint. Fix the seed CLI’s strip-only TypeScript error, complete the isolated Playwright journeys and ten-goal evidence, then verify and commit locally.
+
+> Make the ten-goal Playwright journey deterministic at the app boundary. Use the existing injected overdue clock and targeted reconciliation to prove the later cycle after a valid completion, and verify navigation, form entry points, and asynchronous assertions against the rendered UI.
+
+> Scope browser assertions to the relevant form or record detail. The clean lint run flagged browser globals in the Node test, and unscoped status locators match several queue rows. Use lint-safe viewport evaluation and web-first assertions against the selected record.
+
+> Refresh the technician queue after the manager booking commits. The independent run timed out on the assigned record because clicking the current hash can leave the same cached list mounted. Reload the technician page and await the scoped record before starting work.
+
+### Hermes implementation
+
+Hermes replaced the seed command's parameter property with an ordinary field so Node's strip-only loader and the erasable TypeScript build can run it. The seed still refuses a non-demo database, preserves exercised rows, and encodes event ids without collisions. The Playwright journey signs in both roles against a fresh owned database, injects one overdue clock, and reconciles only the completed vehicle at that clock. Form and status assertions stay on the open form or selected record. After booking commits, the technician page reloads and waits for that record before start.
+
+Chrome checked login and reload, role fallback, vehicle create/edit/archive/restore, description edit, assignment changes, server filters and page 2, book/start/complete with both baselines, mixed CSV import, the streamed download, the eight-week table, a note with no edit control, dismissal, and the later alert cycle. The locked lint, typecheck, build, four smoke tests, and all 50 MongoDB checks passed with the authenticated fixture. OpenAPI was unchanged. Graphify 0.9.54 refreshed the local AST graph to 895 nodes, 1722 edges, and 62 communities at 2026-12-09T19:51:09Z. Independent review is separate.
+
+### Independent verification
+
+I seeded two separately migrated databases with the same UTC anchor and compared the stored fixture data with password hashes excluded. I verified both role passwords, concurrent first seeds and repeats, ordered completed-service events, and agreement between each vehicle's current and latest logged odometer. I removed an assignment and edited a record before reseeding. Both changes persisted. Identity and vehicle-link conflicts left each database unchanged, and the CLI rejected a non-demo target and missing or malformed inputs.
+
+I ran the committed Playwright journey from a clean snapshot in Chrome against the restricted MongoDB runtime role. The manager and technician followed their own logged-in flows and I matched the checks to the ten assignment goals. The test advanced the existing overdue clock past the new interval and grace period and used the real reconciliation path to verify alert recurrence.
+
+The final snapshot passed a locked install, lint, typecheck, build, four HTTP smoke tests, all 50 MongoDB tests and the browser journey. I verified that only the Playwright dev dependency and its core package were added to the locked dependency graph. The OpenAPI contract matched the FM-024 baseline. Graphify 0.9.54 indexed the seed and browser sources after the local refresh.
+
+### Browser corrections
+
+My first clean lint run found browser globals in the Node test. The initial Chrome run also showed that a fresh assignment was absent from an already-open technician queue. I asked Hermes to use lint-safe browser evaluation, scope each assertion to the active form or record, and explicitly reload the technician after booking. The revised run verified the assignment before starting work and completed the full workflow.

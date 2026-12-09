@@ -15,6 +15,11 @@ const loginBody = z.strictObject({
   email: z.string().max(320).trim().toLowerCase().pipe(z.email().max(254)),
   password: z.string().min(1).refine((password) => [...password].length <= 256),
 });
+
+export function normalizeLoginEmail(value: string) {
+  const parsed = loginBody.shape.email.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
 const lifetimeMs = 8 * 60 * 60 * 1000;
 
 const noStore: RequestHandler = (_request, response, next) => {

@@ -2,8 +2,14 @@
   "name": "fleet-maintenance",
   "private": true,
   "type": "module",
-  "workspaces": ["apps/api", "apps/web"],
-  "engines": { "node": "24.23.0", "npm": "11.21.3" },
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "engines": {
+    "node": "24.23.0",
+    "npm": "11.21.3"
+  },
   "packageManager": "npm@11.21.3",
   "scripts": {
     "dev": "node --watch scripts/dev.mjs",
@@ -11,12 +17,14 @@
     "typecheck": "npm run typecheck --workspaces",
     "build": "npm run build --workspaces",
     "start": "node apps/api/dist/server.js",
-    "smoke": "npm run build && node --test scripts/smoke.mjs"
+    "smoke": "npm run build && node --test scripts/smoke.mjs",
+    "test:e2e": "node --test --test-timeout 180000 apps/api/e2e/journeys.test.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "eslint": "10.16.0",
     "globals": "17.15.0",
+    "playwright": "1.65.0",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",
     "vite": "8.4.1"

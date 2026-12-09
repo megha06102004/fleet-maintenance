@@ -13,7 +13,7 @@
 | 7. CSV | FM-017 adds bounded manager odometer import with independent row results; FM-018 adds manager service-history export with spreadsheet-safe text and disconnect cleanup. FM-022 connects CSV import and row results to the fleet screen. FM-024 links the manager dashboard to the streamed export. |
 | 8. Dashboard | FM-020 provides manager-only headline counts, status and technician breakdowns, and eight Monday-start UTC completion buckets from one snapshot. FM-024 shows those values, including zero weeks and zero assignment counts, without recomputing them. |
 | 9. Timeline | FM-023A exposes role-scoped immutable history with sequence pagination and transactional note append. FM-023 shows that history and appends notes from the service queue. |
-| 10. Alerts | FM-019 provides the manager-only overdue API with grace and dismissal. FM-021 displays the badge total in manager navigation. FM-024 pages that list, dismisses one cycle, and refreshes the badge from the server total. |
+| 10. Alerts | FM-019 provides the manager-only overdue API with grace and dismissal. FM-021 displays the badge total in manager navigation. FM-024 pages that list, dismisses one cycle, and refreshes the badge from the server total. FM-025 maps the browser and mounted evidence for all ten goals. |
 
 ## Open decisions before dependent work
 

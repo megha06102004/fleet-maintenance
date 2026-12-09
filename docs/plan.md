@@ -30,6 +30,7 @@ The assignment's roughly 12 hours is a sizing guide, not an elapsed measurement.
 | FM-023A: timeline API and notes | Verify pagination, concurrency, unassignment, and rollback. | Hermes and Codex verified the scoped timeline through mounted routes. All 46 MongoDB checks passed with the authenticated runtime role. |
 | FM-023: service work queue | Verify URL filters, role controls, assignments, timeline notes, and both roles in Chrome. | Hermes verified both roles, reload, back, the page 1000 cap, and booking refresh. Codex independently checked server paging, role workflows, assignments and notes in Chrome. The clean snapshot passed four smoke tests and all 46 MongoDB checks with the authenticated fixture. |
 | FM-024: dashboard, alerts, and export | Verify the accessible eight-week chart, paginated dismissal, badge refresh, and streamed CSV in Chrome. | Hermes and Codex verified zero and nonzero weeks, page reconciliation after 204 and stale 404, badge and overdue-vehicle counts, streamed CSV, and technician fallback. Codex also verified a later alert cycle and concurrent arrival on a page with one remaining row. Each clean run passed four smoke tests and all 46 MongoDB checks with the authenticated fixture. |
+| FM-025: demo seed and browser evidence | Verify both roles, the idempotent seed, and all ten goals on a disposable replica set. | Hermes completed the CLI and browser journey. Codex independently verified concurrent first seeds, idempotent reruns, collision rollback, and both roles in Chrome with the restricted runtime role. The final snapshot passed four smoke tests and 50 MongoDB checks. |
 | End-to-end, seed and release | Verify the [ten goals](project-context.md), both demo roles, live URL and submission checklist; human decides publication. | Planned |
 
 ## Actual cuts and deferred work
@@ -73,3 +74,5 @@ FM-022 was estimated at 25–35 minutes. Hermes reported the provider limit afte
 FM-023 was estimated at 30–45 minutes. About 30 minutes elapsed from the Hermes handoff through the final independent checks, including session compaction and the booking callback correction.
 
 FM-024 was estimated at 25–40 minutes. About 16 minutes elapsed from the Hermes handoff through its local implementation commit and the passing independent checks, including session compaction and the alert pagination correction.
+
+FM-025 was estimated at 30–45 minutes. About 28 minutes elapsed across the first handoff and the resumed work through final independent verification, excluding the pause for the provider limit. The resumed work fixed the seed CLI and verified the Chrome journey for both roles.

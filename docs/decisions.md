@@ -157,3 +157,9 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** After a 204 or 404 dismissal, reload the current alert page and the badge. Keep that page when the refreshed result still has rows. If it is empty and past the last populated page, replace the hash with that page and leave the status announcement in place.
 - **Rejected:** Stepping back from the row count the browser had before the response, or leaving an empty out-of-range page because the dismissal was stale.
 - **Why:** Booking, archive, or another dismissal can change the page between render and response. Only the refreshed server total says whether the current page is still in range.
+
+## Decision 27 — Preserve exercised demo data
+
+- **Chose:** Seed missing demo identities in one transaction, with stable ids and a dedicated `fleet_demo` database name. A later run keeps existing records, baselines, timeline rows, and password hashes. The browser suite injects one overdue clock and reconciles only the completed vehicle at that clock.
+- **Rejected:** Resetting the demo database on every run, inventing a second user identity, or backdating a completion against the wall clock so a fleet-wide catch-up happens to look overdue.
+- **Why:** A demo that people have already used must not lose that work, and a browser proof has to follow the same clock the mounted app uses.

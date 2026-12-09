@@ -30,6 +30,8 @@ From the repository root, use `nvm install` if the pinned runtime is absent, the
 | `npm start` | Serve the completed build on `http://127.0.0.1:3000`; override `HOST` and `PORT`. |
 | `npm run smoke` | Build and verify the HTML/module entry, OpenAPI health examples and media types, HTTP 200/400/404, and HEAD through the Vite proxy and Express production origin. No database or browser dependency. |
 | `npm run db:provision-role --workspace @fleet/api` | Idempotently create or replace the `fleetRuntime` role on `MONGODB_DATABASE`. A deployment admin runs this; application startup does not. |
+| `npm run db:seed-demo --workspace @fleet/api` | Insert missing demo identities into an already migrated `fleet_demo` or `fleet_demo_<suffix>` database. Requires `MONGODB_URI`, `MONGODB_DATABASE`, and two distinct `FLEET_DEMO_MANAGER_PASSWORD` and `FLEET_DEMO_TECHNICIAN_PASSWORD` values. Optional `FLEET_DEMO_AS_OF` is a UTC instant; otherwise the seed uses the current time. The command does not run at startup and does not print passwords. |
+| `npm run test:e2e` | Run the Playwright journeys against the built app and a fresh loopback database. Build first. Set `MONGODB_TEST_URI` or, for the restricted runtime role, `MONGODB_AUTH_TEST_URI` on `127.0.0.1:37119`. `FLEET_CHROME` selects an installed Chrome; otherwise the runner uses `/usr/bin/google-chrome` when present, or Playwright's Chromium after `npx playwright install chromium`. Traces and video are not recorded. |
 
 ## Local MongoDB replica set
 
@@ -59,7 +61,7 @@ After HTTP smoke, CI starts the existing Compose MongoDB service under a project
 
 ## Sign-in and sessions
 
-Both entry points accept the same runtime environment: set `MONGODB_URI`, `MONGODB_DATABASE`, and `APP_ORIGIN` together. For `npm run dev`, an example origin is `http://127.0.0.1:5173`; for a local production build at the default port, use `http://127.0.0.1:3000`. Set the exact browser-facing origin (scheme, host, and nondefault port), never a path, trailing slash, credentials, query, or fragment. Public origins must use HTTPS. The only HTTP exceptions are canonical `localhost`, `127.0.0.1`, and `[::1]` origins. Run `npm run db:migrate -w @fleet/api` explicitly before use. There is no registration or seed command. If all three settings are absent, auth returns 503 and HTTP liveness still works. Startup rejects partial or malformed settings.
+Both entry points accept the same runtime environment: set `MONGODB_URI`, `MONGODB_DATABASE`, and `APP_ORIGIN` together. For `npm run dev`, an example origin is `http://127.0.0.1:5173`; for a local production build at the default port, use `http://127.0.0.1:3000`. Set the exact browser-facing origin (scheme, host, and nondefault port), never a path, trailing slash, credentials, query, or fragment. Public origins must use HTTPS. The only HTTP exceptions are canonical `localhost`, `127.0.0.1`, and `[::1]` origins. Run `npm run db:migrate -w @fleet/api` explicitly before use. Demo accounts are provisioned through the explicit seed command documented above. If all three settings are absent, auth returns 503 and HTTP liveness still works. Startup rejects partial or malformed settings.
 
 `POST /api/v1/auth/login` accepts only an uncompressed UTF-8 JSON object with `email` and `password` (4 KiB maximum). It trims and lowercases email only. Login and `POST /api/v1/auth/logout` require `X-Fleet-Request: 1`; if `Origin` is present it must exactly match `APP_ORIGIN`. Native clients may omit `Origin` but still must send the custom header. Neither Express nor the Vite dev proxy enables CORS; the server does not infer the origin from host or proxy headers. All auth responses use `Cache-Control: no-store`. `GET /api/v1/auth/session` reads the current identity without renewing the session. Login and session return only `{ id, email, role }`; logout returns bodyless 204. Error responses and status codes are in the [OpenAPI contract](openapi-v1.json).
 
@@ -216,3 +218,24 @@ Atlas Free plus a single Render Free web service is a candidate topology, not a 
 ## Scope boundaries
 
 The fleet screen, service queue, dashboard, and alerts are connected. Deployment is pending. The modular monolith avoids separate services and speculative caching so the core lifecycle and access rules can be proven first. Record stretch features and any cuts separately from deferred work.
+
+## Demo seed and browser evidence
+
+FM-025 adds an explicit demo-seed command and one Playwright journey. The seeded sign-in names are `manager@demo.fleet.example.test` and `technician@demo.fleet.example.test`. The seed takes each password from its corresponding environment variable. The seed is not a migration and does not run at startup. It refuses a non-demo database, a missing migration, identical or empty passwords, and a reserved id that already belongs to a different vehicle or account. A repeated run keeps exercised descriptions, baselines, timeline rows, and password hashes. Event ids encode the record and sequence separately. Each seeded vehicle odometer matches its latest reading, and each completed record has an ordered created, assignment, book, start, and complete timeline.
+
+The browser suite creates a `fleet_demo_<32 hex>` database, migrates it, and drops only that owned name. When `MONGODB_AUTH_TEST_URI` is set, admin credentials are used for setup and cleanup; the mounted app uses the restricted runtime role. Passwords are generated per run. The app receives one overdue clock, `2026-06-17T12:00:00.000Z`, and the journey advances that same clock before calling `reconcileDueVehicle` for the completed vehicle. Assertions target the open form or selected record. A technician reload after booking waits for that record before start.
+
+| Goal | Browser journey | Mounted or integration proof |
+| --- | --- | --- |
+| 1. Accounts and roles | Both roles sign in. Manager reload keeps the session. A technician alerts hash falls back to assigned work and does not call manager routes. A technician vehicle request returns 403. | Auth tests cover revocation and role isolation. |
+| 2. Vehicles | Create, edit, archive, restore, and read retained history for the same vehicle. | Vehicle tests cover archive persistence and rollback. |
+| 3. Service records | A manager creates a record that remains in vehicle history after archive and restore. A technician edits the description of a separate assigned record. | Service-record tests cover create rollback and archived history. |
+| 4. Lifecycle | Book, start, and complete one assigned record. The stored baselines match that completion time and odometer. | Lifecycle tests reject illegal moves, future completion, and rollback. |
+| 5. Assignments | Add, remove, and restore an assignment. The technician list spans vehicles and hides manager-only work until assignment. | Assignment tests cover serialization and unassignment. |
+| 6. Find records | Search, status, sort, and direction are sent as a numbered server query. Next shows page 2 from the server total. | Search tests cover intersections, ties, and scoped totals. |
+| 7. CSV | One import shows an updated row and a rejected lower reading. The dashboard download is `service-history.csv` with the export header and the new registration. | Import and export tests cover row rollback, escaping, and abort after streaming starts. |
+| 8. Dashboard | The injected clock renders eight UTC weeks, a zero week, the current partial week, and one completion this week. | Dashboard tests cover snapshot consistency and week boundaries. |
+| 9. Timeline | A note is rendered as text. The selected record has no edit or delete control. | Timeline tests reject edits and roll back a failed append. |
+| 10. Alerts | Dismiss refreshes the badge to zero while overdue vehicles stay at one. After a valid completion, the injected clock and targeted reconciliation make the next cycle visible in the alerts list. | Overdue tests cover grace boundaries, idempotent dismissal, and the next cycle. |
+
+Publication remains a human decision. `SUBMISSION.md` is still a placeholder. These checks do not deploy the application.
