@@ -176,6 +176,12 @@ FM-022 connects the manager Vehicles route to the existing APIs. It uses server 
 
 The vehicle form preserves drafts across rejected writes. It sends changed fields for an edit and revalidates affected data after successful writes. CSV import sends the selected file as raw UTF-8 CSV and displays the server's totals and row reasons. A response that cannot be confirmed tells the manager to check current mileage before retrying. Writes refresh the manager overdue badge as well as the selected fleet data.
 
+## Timeline reads and notes
+
+FM-023A exposes the append-only timeline to managers and currently assigned technicians, including archived vehicle history. Scope and each ascending sequence page are read from the same MongoDB snapshot. A full page uses a one-row lookahead; gaps are preserved and legacy records can have empty timelines. The API returns historical actor and technician IDs, not identities or rosters.
+
+The note POST uses this same visibility rule, with same-origin checks and strict UTF-8 JSON up to 25 KiB on this route only. A note and its service record version and update timestamp commit together. Unassignment contends on the same record, so a retried note checks current assignment before writing. Notes have no edit/delete API. Distinct successful POSTs create distinct notes; after a timeout or cancellation, check the timeline before retrying because the first write may have committed.
+
 ## Proposed next pieces
 
 Add identity, fleet, servicing, and reporting modules only as their behavior lands. Express will own validation and authorization; the client will never connect directly to MongoDB. The migration and integration suite use the official MongoDB Node.js driver, pinned at 7.10.0 in the API workspace.
@@ -193,4 +199,4 @@ Atlas Free plus a single Render Free web service is a candidate topology, not a 
 
 ## Scope boundaries
 
-The fleet screen is connected. Service queue, timeline endpoints, dashboard and alert screens, and deployment are pending. The modular monolith avoids separate services and speculative caching so the core lifecycle and access rules can be proven first. Record stretch features and any cuts separately from deferred work.
+The fleet screen is connected and the timeline API is available. Service queue, timeline presentation, dashboard and alert screens, and deployment are pending. The modular monolith avoids separate services and speculative caching so the core lifecycle and access rules can be proven first. Record stretch features and any cuts separately from deferred work.

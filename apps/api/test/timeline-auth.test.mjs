@@ -191,6 +191,21 @@ test('authenticated runtime principal can append timeline events but not edit th
       });
       assert.equal(dismissal.status, 204);
       assert.equal((await list()).total, before.total - 1);
+      const note = await fetch(`http://127.0.0.1:${port}/api/v1/service-records/${serviceId}/notes`, {
+        method: 'POST', headers: { ...headers, 'X-Fleet-Request': '1', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: 'Restricted runtime note' }), signal: AbortSignal.timeout(8000),
+      });
+      assert.equal(note.status, 201);
+      const posted = await note.json();
+      assert.equal(posted.actorId, String(managerId));
+      const history = await fetch(`http://127.0.0.1:${port}/api/v1/service-records/${serviceId}/timeline`, {
+        headers, signal: AbortSignal.timeout(8000),
+      });
+      assert.equal(history.status, 200);
+      assert.deepEqual(await history.json(), { items: [posted], nextCursor: null });
+      const appendedNote = { serviceRecordId: serviceId, type: 'noteAdded' };
+      await assertDenied(scoped.collection('serviceEvents').updateOne(appendedNote, { $set: { 'details.text': 'edited' } }));
+      await assertDenied(scoped.collection('serviceEvents').deleteOne(appendedNote));
       const aggregates = [];
       const observe = ({ commandName, command }) => {
         if (commandName === 'aggregate') aggregates.push(command);

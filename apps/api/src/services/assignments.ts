@@ -104,15 +104,15 @@ export async function editAssignedDescription(db: Db, input: {
   }, serviceTransaction));
 }
 
-export async function readVisibleServiceRecord(db: Db, id: ObjectId, scope: Exclude<ServiceScope, { kind: 'denied' }>) {
-  if (scope.kind === 'all') return db.collection<ServiceRecordDocument>('serviceRecords').findOne({ _id: id });
+export async function readVisibleServiceRecord(db: Db, id: ObjectId, scope: Exclude<ServiceScope, { kind: 'denied' }>, session?: ClientSession) {
+  if (scope.kind === 'all') return db.collection<ServiceRecordDocument>('serviceRecords').findOne({ _id: id }, { session });
   const rows = await db.collection('assignments').aggregate<WithId<ServiceRecordDocument>>([
     { $match: { serviceRecordId: id, technicianId: scope.technicianId } },
     { $lookup: { from: 'serviceRecords', localField: 'serviceRecordId', foreignField: '_id', as: 'record' } },
     { $unwind: '$record' },
     { $replaceRoot: { newRoot: '$record' } },
     { $limit: 1 },
-  ]).toArray();
+  ], { session }).toArray();
   return rows[0] ?? null;
 }
 

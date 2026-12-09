@@ -12,7 +12,7 @@
 | 6. Find records | FM-016 covers the v1 API: literal case-insensitive search, intersecting filters, deterministic sort and role-scoped totals. Legacy cursor callers still work. The frontend list is separate. |
 | 7. CSV | FM-017 adds bounded manager odometer import with independent row results; FM-018 adds manager service-history export with spreadsheet-safe text and disconnect cleanup. FM-022 connects CSV import and row results to the fleet screen. The export control is pending. |
 | 8. Dashboard | FM-020 provides manager-only headline counts, status and technician breakdowns, and eight Monday-start UTC completion buckets from one snapshot. The dashboard UI is pending. |
-| 9. Timeline | Immutable creation, status changes with old/new values and actor, assignments/unassignments and notes. Check order, contents, atomicity and non-editability. |
+| 9. Timeline | FM-023A exposes role-scoped immutable history with sequence pagination and transactional note append. Timeline UI is pending. |
 | 10. Alerts | FM-019 provides the manager-only overdue API with grace and dismissal. FM-021 displays the badge total in manager navigation; the alerts screen is pending. |
 
 ## Open decisions before dependent work

@@ -139,3 +139,9 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** Use saved cursors to navigate bounded fleet and history pages, and refresh affected reads after a successful mutation. Render the CSV report exactly as the server classified each row.
 - **Rejected:** Loading the entire fleet into the browser or inferring row outcomes from the HTTP status alone.
 - **Why:** The server owns archive visibility, odometer monotonicity, and partial success. Explicit revalidation keeps browser state aligned with those rules.
+
+## Decision 24 — Order append-only notes with service-record writes
+
+- **Chose:** Use current record visibility for timeline reads and notes. Read the timeline and its scope in one snapshot, and allocate note sequences through the existing version fence.
+- **Rejected:** Counting events to allocate sequences, filling timeline gaps, or editing notes after submission.
+- **Why:** Concurrent notes and assignment changes have one write order, and a failed append must leave no timestamp or version change. Gaps are legitimate when a write had no corresponding event.

@@ -435,3 +435,19 @@ Hermes separately verified pagination of 26 history records and the duplicate-re
 ### What I corrected and how
 
 I adjusted the browser check to use the editor already visible on the detail page. I also reloaded the active list on page one after archiving, so pagination could not hide the archived row and make the test pass by accident. Hermes hit HTTP 429 after its browser checks and before committing. I matched the staged source to my passing snapshot, finished the assignment docs, and made the local commit.
+
+## FM-023A — Scoped timeline API
+
+### Prompt
+
+> Expose a role-scoped timeline and transactional append-only notes per /home/radical/.local/state/fleet-maintenance/FM-023A-context.md. Verify sequence pagination, concurrent writes, unassignment, and rollback, then commit locally.
+
+### What I got
+
+Hermes added sequence-paged service history and append-only notes for managers and assigned technicians. I tested the built API with the restricted MongoDB role. An archived vehicle kept its history, unassigned technicians received 404, and concurrent notes received distinct sequences. I verified that pagination preserved a gap from a description edit. A 2,000-code-point note passed even with escaped Unicode, while invalid UTF-8 and overlong notes were rejected. Forcing the audit insert to fail rolled back the service version and timestamp. Unassignment stopped the technician from reading or appending afterward.
+
+Hermes's mounted race test also held a note request after its authorization read. Unassignment committed first, and the transaction retry rejected the stale request. I repeated the locked install, lint, typecheck, build, four smoke tests, and all 46 MongoDB checks with the authenticated fixture. I verified both OpenAPI additions and the existing contracts, and checked that Graphify indexed the timeline service.
+
+### What I corrected and how
+
+The first focused test returned 404 before the timeline route was mounted. The first clean run then found an unused field in a legacy-record test fixture. Hermes changed the fixture to project out that field at the database, and I reran the clean snapshot. I also narrowed my cache-header assertion to the supported endpoints after checking that an unsupported note edit returns the standard route-level 404.

@@ -13,6 +13,8 @@ import { bookingInput, completionInput, createServiceRecord, editServiceDescript
 import { createManualServiceRecord, listVehicleServiceRecords, publicServiceRecord } from './records.ts';
 import { searchServiceRecords } from './search.ts';
 import { streamServiceHistory } from './export.ts';
+import { appendNote, readTimeline } from './timeline.ts';
+import { noteInput, parseNoteJson, timelineOptions } from './timeline-input.ts';
 
 function serviceErrors(
   invalidBody: 'INVALID_SERVICE' | 'INVALID_SERVICE_QUERY' | 'INVALID_BOOKING' | 'INVALID_COMPLETION',
@@ -112,6 +114,41 @@ export function createServiceRecordsRouter(deps?: AuthDependencies) {
     if (!deps) throw new Error('Service storage is unavailable');
     await streamServiceHistory(deps.db, response);
   }));
+  router.get('/:id/timeline', withPrincipal(deps, async (principal, request, response) => {
+    const scope = serviceScope(principal, 'service:read');
+    if (scope.kind === 'denied') return problem(response, 'FORBIDDEN');
+    const id = parseServiceRecordId(request.params.id);
+    if (!id) return problem(response, 'INVALID_SERVICE_ID');
+    const options = timelineOptions(request.url);
+    if (!options) return problem(response, 'INVALID_TIMELINE_QUERY');
+    if (!deps) throw new Error('Service storage is unavailable');
+    const page = await readTimeline(deps.db, id, scope, options);
+    if (!page) return problem(response, 'SERVICE_NOT_FOUND');
+    response.json(page);
+  }));
+  const noteErrors: ErrorRequestHandler = (error: unknown, _request, response, next) => {
+    if (response.headersSent) return next(error);
+    const inputError = jsonInputError(error);
+    if (inputError === 'BODY_TOO_LARGE') return problem(response, 'NOTE_BODY_TOO_LARGE');
+    if (inputError === 'INVALID_JSON' || (error && typeof error === 'object' && 'type' in error && error.type === 'entity.verify.failed')) {
+      return problem(response, 'INVALID_NOTE');
+    }
+    problem(response, inputError ?? 'INTERNAL_ERROR');
+  };
+  router.post('/:id/notes', withPrincipal(deps, (_principal, _request, _response, next) => next()),
+    requireSameOrigin(deps?.origin ?? ''), requireJson, parseNoteJson, async (request: Request, response: Response) => {
+    const principal = authenticatedPrincipal(response);
+    const scope = serviceScope(principal, 'service:read');
+    if (scope.kind === 'denied') return problem(response, 'FORBIDDEN');
+    const id = parseServiceRecordId(request.params.id);
+    if (!id) return problem(response, 'INVALID_SERVICE_ID');
+    const input = noteInput.safeParse(request.body);
+    if (!input.success) return problem(response, 'INVALID_NOTE');
+    if (!deps) throw new Error('Service storage is unavailable');
+    const event = await appendNote(deps.db, id, scope, principal.id, input.data.text);
+    if (!event) return problem(response, 'SERVICE_NOT_FOUND');
+    response.status(201).json(event);
+  }, noteErrors);
   router.get('/:id', withPrincipal(deps, async (principal, request, response) => {
     const scope = serviceScope(principal, 'service:read');
     if (scope.kind === 'denied') return problem(response, 'FORBIDDEN');

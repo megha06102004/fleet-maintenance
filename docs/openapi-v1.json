@@ -275,6 +275,52 @@
         }
       }
     },
+    "/api/v1/service-records/{id}/timeline": {
+      "get": {
+        "operationId": "listServiceTimeline",
+        "summary": "Read the timeline of a visible service record",
+        "description": "Managers may read any existing record; technicians must be currently assigned. Archived vehicles are included within scope. One snapshot covers authorization and pagination. Events are returned in ascending sequence order; gaps are preserved and legacy records may have an empty history. Pass nextCursor as the exclusive after cursor.",
+        "security": [{ "sessionCookie": [] }],
+        "parameters": [
+          { "$ref": "#/components/parameters/ServiceRecordId" },
+          { "$ref": "#/components/parameters/ServicePageLimit" },
+          { "name": "after", "in": "query", "description": "Canonical unsigned decimal sequence, with no sign, leading zero or whitespace.", "schema": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 } }
+        ],
+        "responses": {
+          "200": { "description": "Timeline page with an optional next sequence cursor.", "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ServiceTimelinePage" } } } },
+          "400": { "$ref": "#/components/responses/VehicleProblem", "description": "INVALID_SERVICE_ID or INVALID_TIMELINE_QUERY." },
+          "401": { "$ref": "#/components/responses/VehicleProblem", "description": "INVALID_SESSION." },
+          "403": { "$ref": "#/components/responses/VehicleProblem", "description": "FORBIDDEN." },
+          "404": { "$ref": "#/components/responses/VehicleProblem", "description": "SERVICE_NOT_FOUND for missing or out-of-scope records." },
+          "500": { "$ref": "#/components/responses/VehicleProblem", "description": "INTERNAL_ERROR." },
+          "503": { "$ref": "#/components/responses/VehicleProblem", "description": "AUTH_UNAVAILABLE." }
+        }
+      }
+    },
+    "/api/v1/service-records/{id}/notes": {
+      "post": {
+        "operationId": "appendServiceNote",
+        "summary": "Append a note as a manager or assigned technician",
+        "description": "Any record status, including archived vehicle history. Accepts uncompressed UTF-8 JSON up to 25 KiB. Each successful request appends a new immutable note with a server-generated sequence and actor. Repeating a request may create another note; check the timeline before retrying an ambiguous write.",
+        "security": [{ "sessionCookie": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/ServiceRecordId" }, { "$ref": "#/components/parameters/FleetRequest" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": {
+          "type": "object", "additionalProperties": false, "required": ["text"],
+          "properties": { "text": { "type": "string", "description": "After trimming, 1 to 2000 Unicode code points." } }
+        } } } },
+        "responses": {
+          "201": { "description": "Committed noteAdded event.", "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } }, "content": { "application/json": { "schema": { "allOf": [{ "$ref": "#/components/schemas/ServiceTimelineEvent" }, { "properties": { "type": { "const": "noteAdded" } } }] } } } },
+          "400": { "$ref": "#/components/responses/VehicleProblem", "description": "INVALID_SERVICE_ID or INVALID_NOTE." },
+          "401": { "$ref": "#/components/responses/VehicleProblem", "description": "INVALID_SESSION." },
+          "403": { "$ref": "#/components/responses/VehicleProblem", "description": "FORBIDDEN or CSRF_REJECTED." },
+          "404": { "$ref": "#/components/responses/VehicleProblem", "description": "SERVICE_NOT_FOUND for missing or out-of-scope records." },
+          "413": { "$ref": "#/components/responses/VehicleProblem", "description": "NOTE_BODY_TOO_LARGE." },
+          "415": { "$ref": "#/components/responses/VehicleProblem", "description": "UNSUPPORTED_MEDIA_TYPE." },
+          "500": { "$ref": "#/components/responses/VehicleProblem", "description": "INTERNAL_ERROR." },
+          "503": { "$ref": "#/components/responses/VehicleProblem", "description": "AUTH_UNAVAILABLE." }
+        }
+      }
+    },
     "/api/v1/service-records/{id}": {
       "get": {
         "operationId": "getServiceRecord",
@@ -718,6 +764,42 @@
       }
     },
     "schemas": {
+      "ServiceTimelinePage": {
+        "type": "object", "additionalProperties": false, "required": ["items", "nextCursor"],
+        "properties": {
+          "items": { "type": "array", "maxItems": 100, "items": { "$ref": "#/components/schemas/ServiceTimelineEvent" } },
+          "nextCursor": { "type": ["integer", "null"], "minimum": 1, "maximum": 9007199254740991 }
+        }
+      },
+      "ServiceTimelineEvent": {
+        "type": "object", "additionalProperties": false,
+        "required": ["serviceRecordId", "sequence", "actorId", "occurredAt", "type", "details"],
+        "properties": {
+          "serviceRecordId": { "$ref": "#/components/schemas/VehicleId" },
+          "sequence": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+          "actorId": { "oneOf": [{ "$ref": "#/components/schemas/VehicleId" }, { "type": "null" }] },
+          "occurredAt": { "type": "string", "format": "date-time" },
+          "type": { "type": "string" },
+          "details": { "type": "object" }
+        },
+        "if": { "properties": { "type": { "const": "created" } } },
+        "else": { "properties": { "actorId": { "$ref": "#/components/schemas/VehicleId" } } },
+        "oneOf": [
+          { "properties": { "type": { "const": "created" }, "details": { "maxProperties": 0 } } },
+          { "properties": { "type": { "const": "statusChanged" }, "details": {
+            "additionalProperties": false, "required": ["from", "to"], "properties": {
+              "from": { "enum": ["due", "booked", "in_service", "completed"] },
+              "to": { "enum": ["due", "booked", "in_service", "completed"] }
+            }
+          } } },
+          { "properties": { "type": { "enum": ["technicianAssigned", "technicianUnassigned"] }, "details": {
+            "additionalProperties": false, "required": ["technicianId"], "properties": { "technicianId": { "$ref": "#/components/schemas/VehicleId" } }
+          } } },
+          { "properties": { "type": { "const": "noteAdded" }, "details": {
+            "additionalProperties": false, "required": ["text"], "properties": { "text": { "type": "string", "minLength": 1, "maxLength": 2000 } }
+          } } }
+        ]
+      },
       "VehicleId": { "type": "string", "minLength": 24, "maxLength": 24, "pattern": "^[a-fA-F0-9]{24}$" },
       "ServiceRecordQueryPage": {
         "type": "object", "additionalProperties": false,
