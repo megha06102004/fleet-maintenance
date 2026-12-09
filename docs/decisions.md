@@ -151,3 +151,9 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** Store filters and the selected record in the role-specific hash, always request numbered pages, and cap navigation at page 1000. Restore a selected technician from that URL even when the current directory page does not include them. Refresh only after a response body is fully read; clear a still-mounted form if navigation aborts the write.
 - **Rejected:** Loading every vehicle or technician into the browser, treating a hidden filter option as the lifecycle status, or resetting the form from `event.currentTarget` after the submit handler returns.
 - **Why:** The server owns scope, totals, and the page limit. The hash has to survive reload and back without a second client-side dataset, and an aborted body is not confirmation that the write committed.
+
+## Decision 26 — Reconcile alert pages from the refreshed list
+
+- **Chose:** After a 204 or 404 dismissal, reload the current alert page and the badge. Keep that page when the refreshed result still has rows. If it is empty and past the last populated page, replace the hash with that page and leave the status announcement in place.
+- **Rejected:** Stepping back from the row count the browser had before the response, or leaving an empty out-of-range page because the dismissal was stale.
+- **Why:** Booking, archive, or another dismissal can change the page between render and response. Only the refreshed server total says whether the current page is still in range.

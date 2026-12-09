@@ -479,3 +479,29 @@ I ran the locked install, lint, typecheck, build, four smoke tests, and all 46 M
 ### What I corrected and how
 
 My first Chrome check selected a hidden status filter option. After I scoped the check to rendered content, I reproduced a successful booking response that never refreshed the screen. I traced it to the asynchronous form callback reading React's cleared currentTarget. Hermes captured the form while the handler was running and made the matching completion repair. I also asked Hermes to restore the technician filter from the hash, stop pagination at the API limit, and settle the form state when navigation aborts a write.
+
+## FM-024 — Dashboard, alerts, and history download
+
+### Prompt
+
+> Connect the manager reporting UI per /home/radical/.local/state/fleet-maintenance/FM-024-context.md. Verify the accessible eight-week chart, paginated alert dismissal with badge refresh, and streamed CSV download in Chrome, then commit locally.
+
+### Review prompts
+
+> Reconcile alert pagination from the refreshed server result after dismissal. Keep the page if it still has rows, and after 204 or stale 404 move an empty out-of-range page to the last populated page while preserving the announcement and badge refresh.
+
+### Hermes implementation
+
+Hermes mounted the manager dashboard and alerts on the existing hash routes and linked service-history export from the dashboard. The chart repeats the server's eight UTC weeks beside an equivalent table, including an all-zero week and the current partial week. Dismissal reloads the current alert page and the badge. The page stays when that result still has rows. An empty out-of-range page moves to the last populated page, and the status announcement remains. A technician hash falls back without calling the manager endpoints.
+
+Chrome checked both roles, the zero and nonzero charts, a page that still had rows, last-row dismissal, a stale 404 on an empty out-of-range page, the badge against the overdue-vehicle metric, the streamed CSV filename and header, and the 360 px layout. The locked install, lint, typecheck, build, four smoke tests, and all 46 MongoDB checks passed with the authenticated fixture. OpenAPI was unchanged. Graphify 0.9.54 refreshed the local AST graph to 834 nodes, 1614 edges, and 58 communities at 2026-12-09T18:28:35Z. Independent review is separate.
+
+### What I got
+
+Hermes connected the manager dashboard, alerts and CSV download. In Chrome against the restricted MongoDB runtime role, I checked four headline counts, an eight-row weekly table with real and all-zero data, and the second page of 26 technicians. I dismissed the only alert on page two and saw the badge fall from 26 to 25 while the dashboard still counted 26 overdue vehicles. I verified a later cycle raised a fresh alert. When another manager action made that alert ineligible, I confirmed the 404 refreshed the list and returned to the last populated page. I also created an alert during a dismissal and verified the page stayed open. The native download produced `service-history.csv` with the expected header and 28 data rows. Technician visits to manager URLs returned to assigned work without loading reports. Both manager screens fit at 360 pixels.
+
+I repeated the locked install, lint, typecheck, build, four smoke tests and all 46 MongoDB checks with the authenticated fixture. The first baseline run timed out during a CSV upload test. The full suite passed against the final snapshot, which matched the committed source. I also verified the unchanged OpenAPI and lockfile and checked that Graphify indexed the reporting modules.
+
+### What I corrected and how
+
+My first CSV assertion missed the endpoint's quotes around text fields. I matched the documented CSV format and verified the file from Chrome. I also found that dismissal moved back based on the old page contents. I asked Hermes to use the refreshed server page after a 204 or a stale 404, then verified both cases and confirmed that concurrent arrivals preserve a still-populated page.

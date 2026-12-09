@@ -190,6 +190,14 @@ Both roles can filter by vehicle ID and status. A manager can also filter by a t
 
 Managers create a record for a selected vehicle, page assignments, and book a Due record with a UTC schedule and a technician from that same directory. Assigned technicians edit the description, start Booked work, and complete In Service work with a UTC time and odometer. Datetime fields are labeled UTC and sent without applying the browser timezone. Both roles read the sequence-paged timeline as text and append notes. There is no note edit or delete control. A confirmed write refreshes the list, detail, roster, and timeline; an aborted response body does not. The manager badge refreshes after a successful mutation.
 
+## Manager reporting
+
+FM-024 mounts the manager dashboard and alerts on the existing hash routes. The dashboard renders the server headline, status counts, technician assignment counts, and eight completion weeks. A bar chart repeats those week counts for sighted scanning; the adjacent table is the accessible source, including all-zero weeks and the current partial Monday-start UTC week. Overdue vehicles include dismissed alerts. The navigation badge continues to count only undismissed alerts. Neither figure is recalculated in the browser.
+
+Alerts use the same page size as the API default. Dates are labeled UTC. Each row links to the existing service record and vehicle. Dismissal sends the same-origin POST with an empty body. A 204 or 404 reloads that page and the badge. If the refreshed page still has rows, it stays. If it is empty and past the last populated page, the hash moves to that page and the status announcement remains. The client does not remember dismissed ids. A technician hash for either route falls back to the technician queue and does not call the manager endpoints.
+
+The dashboard exposes service-history export as a same-origin attachment link to `GET /api/v1/service-records/export.csv`. The browser downloads the streamed response; the client does not buffer the file.
+
 ## Proposed next pieces
 
 Add identity, fleet, servicing, and reporting modules only as their behavior lands. Express will own validation and authorization; the client will never connect directly to MongoDB. The migration and integration suite use the official MongoDB Node.js driver, pinned at 7.10.0 in the API workspace.
@@ -207,4 +215,4 @@ Atlas Free plus a single Render Free web service is a candidate topology, not a 
 
 ## Scope boundaries
 
-The fleet screen and service queue are connected. Dashboard and alert screens, service-history export in the browser, and deployment are pending. The modular monolith avoids separate services and speculative caching so the core lifecycle and access rules can be proven first. Record stretch features and any cuts separately from deferred work.
+The fleet screen, service queue, dashboard, and alerts are connected. Deployment is pending. The modular monolith avoids separate services and speculative caching so the core lifecycle and access rules can be proven first. Record stretch features and any cuts separately from deferred work.

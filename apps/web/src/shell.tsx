@@ -4,6 +4,8 @@ import type { Identity } from './session';
 import { Fleet } from './fleet/fleet';
 import { rawHash } from './services/hash';
 import { Queue } from './services/queue';
+import { Alerts } from './reporting/alerts';
+import { Dashboard } from './reporting/dashboard';
 
 const managerRoutes = [
   { hash: '#/dashboard', label: 'Dashboard' }, { hash: '#/vehicles', label: 'Vehicles' },
@@ -27,12 +29,14 @@ export function Shell({ identity, signingOut, message, onSignOut, onExpire, onRe
   const serviceBase = manager ? '#/service-records' : '#/my-service-records';
   const path = `#${hash.replace(/^#/, '').split('?')[0]}`;
   const serviceMatch = new RegExp(`^${serviceBase}(?:/([a-fA-F0-9]{24}))?$`, 'i').exec(path);
+  const onDashboard = manager && path === '#/dashboard';
+  const onAlerts = manager && path === '#/alerts';
   const serviceId = serviceMatch?.[1]?.toLowerCase();
   const onService = !!serviceMatch;
   const vehicleId = manager && !onService ? /^#\/vehicles\/([a-f\d]{24})$/i.exec(hash)?.[1] : undefined;
   const route = onService
     ? routes.find((item) => item.hash === serviceBase) ?? routes[0]
-    : routes.find((item) => item.hash === (vehicleId ? '#/vehicles' : hash)) ?? (manager ? managerRoutes[0] : technicianRoute);
+    : routes.find((item) => item.hash === (vehicleId ? '#/vehicles' : path)) ?? (manager ? managerRoutes[0] : technicianRoute);
   const location = vehicleId ? `${route.hash}/${vehicleId}` : route.hash;
   const focusKey = onService ? `${serviceBase}${serviceId ? `/${serviceId}` : ''}` : location;
   const heading = useRef<HTMLHeadingElement>(null);
@@ -54,12 +58,12 @@ export function Shell({ identity, signingOut, message, onSignOut, onExpire, onRe
   }, []);
 
   useEffect(() => {
-    if (onService) return;
+    if (onService || onDashboard || onAlerts) return;
     if ((rawHash() || window.location.hash) !== location) {
       window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${location}`);
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     }
-  }, [hash, location, onService]);
+  }, [hash, location, onService, onDashboard, onAlerts]);
 
   useEffect(() => { heading.current?.focus(); }, [focusKey]);
 
@@ -130,8 +134,12 @@ export function Shell({ identity, signingOut, message, onSignOut, onExpire, onRe
           <h1 ref={heading} tabIndex={-1}>{route.label}</h1>
           {manager && route.hash === '#/vehicles'
             ? <Fleet id={vehicleId} onExpire={() => onExpire(identity)} onFleetChanged={() => setActivity((value) => value + 1)} />
+            : onAlerts
+              ? <Alerts nav={nav} onExpire={() => onExpire(identity)} onChanged={() => setActivity((value) => value + 1)} />
             : onService
               ? <Queue manager={manager} nav={nav} onExpire={() => onExpire(identity)} onChanged={() => setActivity((value) => value + 1)} />
+            : manager && route.hash === '#/dashboard'
+              ? <Dashboard nav={nav} onExpire={() => onExpire(identity)} />
               : <p>This screen is not available in this version.</p>}
         </main>
       </div>
