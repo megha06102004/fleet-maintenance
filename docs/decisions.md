@@ -188,6 +188,7 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** Keep the free-host recipe unprovisioned. Map `fleetRuntime` to an Atlas custom database role with the same collection actions and no inherited roles. Use a separate migration principal for schema and seed, and put only the runtime user in the web service.
 - **Rejected:** Running `db:provision-role` against Atlas, treating the loopback `createRole` rehearsal as hosted proof, and splitting the browser onto a second origin.
 - **Why:** Atlas rolls back roles created with database commands. The local rehearsal proved those commands on self-managed MongoDB 8.0.38 and then dropped only that database. No Atlas project or Render service was created. The later Oracle deployment is a separate observed host, not an Atlas role command.
+- **Later reversed:** The maintainer knows SQL better than MongoDB and needs to read and change the schema directly. Atlas provisioning is superseded by PostgreSQL and Prisma Migrate. The live MongoDB demo remains until that replacement is independently verified.
 
 ## Decision 32 — Host the same-origin build on one Oracle VM
 

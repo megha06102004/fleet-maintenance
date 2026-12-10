@@ -27,6 +27,8 @@ When Codex enables ingress, proxy only `127.0.0.1:3011` with `sudo tailscale fun
 
 ## Atlas
 
+Superseded by [docs/postgresql-parity.md](../../docs/postgresql-parity.md). Do not create an Atlas cluster or ask for Atlas credentials. The notes below are the rejected plan.
+
 Create a new `fleet_demo` database. Do not copy the live demo database. Use two principals:
 
 - The migration principal can create collections and indexes, run `npm run db:migrate -w @fleet/api`, and run `npm run db:seed-demo -w @fleet/api` once with new synthetic passwords. It is not the systemd identity.

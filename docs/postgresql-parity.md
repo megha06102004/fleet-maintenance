@@ -1,0 +1,42 @@
+# PostgreSQL parity plan
+
+The live MongoDB deployment stays in place until this replacement is independently verified. This increment adds the relational baseline only. It does not change the OpenAPI contract, the React app, or the running demo.
+
+The database change is a reversal of the Atlas plan. The maintainer knows SQL better than MongoDB and needs to understand and change the schema directly. Prisma Migrate is the versioned SQL path. Atlas provisioning is superseded and must not be applied.
+
+## Persistence inventory
+
+| Area | Current entry points | PostgreSQL seam |
+| --- | --- | --- |
+| Auth | `apps/api/src/auth/router.ts`, `principal.ts` | `users`, `sessions` |
+| Vehicles and mileage | vehicle routes, `vehicles/odometer.ts` | `vehicles`, `odometerReadings` |
+| Due scheduling | `services/due.ts` | preventive columns and the two partial unique indexes |
+| Assignments and workflow | `services/assignments.ts`, `lifecycle.ts` | `assignments`, `serviceRecords.version` |
+| Timeline | `timeline/events.ts` | `serviceEvents`, append-only grants |
+| CSV | `services/export.ts`, odometer import | same tables, streamed export unchanged |
+| Alerts and dashboard | `alerts/overdue.ts`, `dashboard/report.ts` | `serviceRecords`, `alertDismissals`, `users`, `assignments` |
+| Search | `services/search.ts` | description filter and stable sort |
+| Setup | `db/migrate.ts`, `db/seed-demo.ts`, `db/runtime-role.ts` | Prisma baseline plus `fleet_runtime` grants |
+
+## Constraints that stay exact
+
+Public ids and cursors remain 24 lowercase hex characters. Hex sort order matches the current ObjectId order. Timestamps are `timestamptz(3)` and are written in UTC. Odometer, distance, sequence, and reading values are `bigint` values limited to `0..9007199254740991`, so JSON numbers do not lose precision. `version` and `interval_days` stay integers. A vehicle has one active preventive record, and one preventive `cycle_key`, through partial unique indexes. `serviceEvents` and `odometerReadings` accept select and insert only for `fleet_runtime`.
+
+Foreign keys are stricter than MongoDB. Current tests can insert a service row whose vehicle or technician does not exist. Those rows cannot be stored after cutover. The adapter increments must reject them instead of preserving dangling ids.
+
+Session expiry is not an index. A later increment deletes expired rows. PostgreSQL has no equivalent of `expireAfterSeconds`.
+
+## Ordered increments
+
+1. Baseline, this commit. Relational tables, checks, partial indexes, grants, and this plan. No API adapter.
+2. Auth. Map sessions and users without changing cookie, CSRF, or the 24-hex principal id.
+3. Vehicles and odometer history. Keep the conditional increase and the same-transaction reading insert.
+4. Service records, assignments, and timeline. Keep version fences and append-only events.
+5. Booking, start, completion, and due reconciliation. Use one interactive transaction and at most three retries on SQLSTATE `40001` or a unique-index race. Do not loop inside the transaction callback.
+6. Search, CSV, alerts, and dashboard. Escape substring wildcards and keep the current sort keys, including null schedules last.
+7. Fresh synthetic seed and the existing API tests against PostgreSQL. Do not copy the live demo database.
+8. Cutover rehearsal. Switch only a disposable environment. Rollback is restoring the MongoDB runtime URI. Do not drop the live MongoDB service, its Funnel route, or its data until an independent check passes.
+
+## Local verification
+
+Prisma `7.10.1` and `@prisma/client` `7.10.1` are pinned. `prisma migrate deploy` applied `20261210153000_baseline` to the disposable native PostgreSQL 16 loopback fixture, and a second deploy reported no pending migrations. The fixture URI is not stored in Git. The PostgreSQL server was left running.

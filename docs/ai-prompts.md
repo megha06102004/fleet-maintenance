@@ -689,3 +689,17 @@ I found that the app container's initial MongoDB URI pointed at its own loopback
 ### Hermes implementation
 
 Hermes added `vercel.json`, `deploy/split/fleet-api.service`, and `deploy/split/README.md`. The rewrite sends `/api/v1/:path*` to Funnel port 10000, which was allowed and unused. The live demo remains on port 8443. The systemd unit uses account `fleet-split`, directory `/opt/fleet-split`, and `127.0.0.1:3011`. Atlas steps require a fresh database, the custom `fleetRuntime` role, a separate migration principal, and allowlist `84.235.252.145/32`. No provider was logged into, no unit was installed, and Funnel was not changed. `node --test scripts/split-hosting.test.mjs` and `npm run build` passed. Graphify 0.9.54 refreshed the local AST graph to 1,016 nodes, 1,911 edges, and 77 communities.
+
+## PostgreSQL and Prisma
+
+### Prompt
+
+> Replace the Atlas plan with PostgreSQL and Prisma ORM per /home/radical/.local/state/fleet-maintenance/postgresql-prisma-context.md. Start with relational constraints, a Prisma Migrate baseline and an ordered API parity plan. Record the SQL familiarity rationale and verify locally without touching the live demo.
+
+### Review prompt
+
+> Use the native PostgreSQL 16 loopback fixture via /home/radical/.local/state/fleet-maintenance/postgresql-prisma-fixture.env. Verify Prisma migrate deploy and a repeat against its disposable database. Codex owns the server; leave it running and keep its URI out of Git and output.
+
+### Hermes implementation
+
+The maintainer knows SQL better than MongoDB and needs to maintain the schema directly, so Atlas is no longer the planned database. Prisma 7.10.1 and `@prisma/client` 7.10.1 are pinned. The baseline keeps 24-hex public ids, UTC timestamps, safe-integer bounds, one active preventive record, and append-only grants. `prisma migrate deploy` applied that baseline to the disposable loopback fixture, and the repeat reported no pending migrations. The server was left running. The live demo was not changed, and the fixture URI was not written to Git. Graphify 0.9.54 refreshed the local AST graph to 1,031 nodes, 1,926 edges, and 74 communities. The SQL migration was not parsed because the SQL grammar package is not installed.

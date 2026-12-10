@@ -1,0 +1,167 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  manager
+  technician
+}
+
+enum ServiceStatus {
+  due
+  booked
+  in_service
+  completed
+}
+
+enum ReadingSource {
+  initial
+  manual
+  service_completion
+}
+
+enum ServiceEventType {
+  created
+  statusChanged
+  technicianAssigned
+  technicianUnassigned
+  noteAdded
+}
+
+enum PreventiveKind {
+  preventive
+}
+
+model User {
+  id              String   @id @db.Char(24)
+  emailNormalized String   @unique(map: "users_emailNormalized_unique") @map("email_normalized") @db.VarChar(320)
+  passwordHash    String   @map("password_hash")
+  role            UserRole
+
+  sessions           Session[]
+  readings           OdometerReading[] @relation("ReadingActor")
+  assignments        Assignment[]
+  actedEvents        ServiceEvent[]    @relation("EventActor")
+  dismissals         AlertDismissal[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @db.Char(24)
+  tokenHash String   @unique(map: "sessions_tokenHash_unique") @map("token_hash") @db.Char(64)
+  userId    String   @map("user_id") @db.Char(24)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@index([expiresAt], map: "sessions_expiresAt")
+  @@index([userId], map: "sessions_userId")
+  @@map("sessions")
+}
+
+model Vehicle {
+  id                       String    @id @db.Char(24)
+  registrationNormalized   String    @unique(map: "vehicles_registrationNormalized_unique") @map("registration_normalized") @db.VarChar(32)
+  make                     String    @db.VarChar(80)
+  model                    String    @db.VarChar(80)
+  odometer                 BigInt
+  intervalDays             Int       @map("interval_days")
+  intervalDistance         BigInt    @map("interval_distance")
+  archivedAt               DateTime? @map("archived_at") @db.Timestamptz(3)
+  createdAt                DateTime  @map("created_at") @db.Timestamptz(3)
+  updatedAt                DateTime  @map("updated_at") @db.Timestamptz(3)
+  baselineAt               DateTime? @map("baseline_at") @db.Timestamptz(3)
+  baselineOdometer         BigInt?   @map("baseline_odometer")
+  baselineServiceRecordId  String?   @map("baseline_service_record_id") @db.Char(24)
+  initialOdometerSnapshot  BigInt?   @map("initial_odometer_snapshot")
+  dueWriteFence            String?   @map("due_write_fence") @db.Char(24)
+
+  readings OdometerReading[]
+  records  ServiceRecord[]
+
+  @@index([archivedAt, id], map: "vehicles_archivedAt_id")
+  @@map("vehicles")
+}
+
+model OdometerReading {
+  id          String        @id @db.Char(24)
+  vehicleId   String        @map("vehicle_id") @db.Char(24)
+  value       BigInt
+  actorId     String        @map("actor_id") @db.Char(24)
+  recordedAt  DateTime      @map("recorded_at") @db.Timestamptz(3)
+  effectiveAt DateTime      @map("effective_at") @db.Timestamptz(3)
+  source      ReadingSource
+  vehicle     Vehicle       @relation(fields: [vehicleId], references: [id])
+  actor       User          @relation("ReadingActor", fields: [actorId], references: [id])
+
+  @@index([vehicleId, recordedAt, id], map: "odometerReadings_vehicle_recordedAt_id")
+  @@map("odometerReadings")
+}
+
+model ServiceRecord {
+  id                 String          @id @db.Char(24)
+  vehicleId          String          @map("vehicle_id") @db.Char(24)
+  description        String          @db.VarChar(2000)
+  status             ServiceStatus
+  version            Int
+  createdAt          DateTime        @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime        @map("updated_at") @db.Timestamptz(3)
+  scheduledAt        DateTime?       @map("scheduled_at") @db.Timestamptz(3)
+  completedAt        DateTime?       @map("completed_at") @db.Timestamptz(3)
+  completedOdometer  BigInt?         @map("completed_odometer")
+  kind               PreventiveKind?
+  cycleKey           String?         @map("cycle_key") @db.VarChar(64)
+  dueAt              DateTime?       @map("due_at") @db.Timestamptz(3)
+  vehicle            Vehicle         @relation(fields: [vehicleId], references: [id])
+  events             ServiceEvent[]
+  assignments        Assignment[]
+  dismissal          AlertDismissal?
+
+  @@index([vehicleId, id(sort: Desc)], map: "serviceRecords_vehicleId_id")
+  @@map("serviceRecords")
+}
+
+model ServiceEvent {
+  id              String           @id @db.Char(24)
+  serviceRecordId String           @map("service_record_id") @db.Char(24)
+  sequence        BigInt
+  actorId         String?          @map("actor_id") @db.Char(24)
+  occurredAt      DateTime         @map("occurred_at") @db.Timestamptz(3)
+  type            ServiceEventType
+  statusFrom      ServiceStatus?   @map("status_from")
+  statusTo        ServiceStatus?   @map("status_to")
+  technicianId    String?          @map("technician_id") @db.Char(24)
+  noteText        String?          @map("note_text") @db.VarChar(2000)
+  record          ServiceRecord    @relation(fields: [serviceRecordId], references: [id])
+  actor           User?            @relation("EventActor", fields: [actorId], references: [id])
+
+  @@unique([serviceRecordId, sequence], map: "serviceEvents_record_sequence_unique")
+  @@map("serviceEvents")
+}
+
+model Assignment {
+  id              String        @id @db.Char(24)
+  serviceRecordId String        @map("service_record_id") @db.Char(24)
+  technicianId    String        @map("technician_id") @db.Char(24)
+  assignedAt      DateTime      @map("assigned_at") @db.Timestamptz(3)
+  record          ServiceRecord @relation(fields: [serviceRecordId], references: [id])
+  technician      User          @relation(fields: [technicianId], references: [id])
+
+  @@unique([serviceRecordId, technicianId], map: "assignments_record_technician_unique")
+  @@index([technicianId, serviceRecordId(sort: Desc)], map: "assignments_technician_record")
+  @@map("assignments")
+}
+
+model AlertDismissal {
+  id          String        @id @db.Char(24)
+  actorId     String        @map("actor_id") @db.Char(24)
+  dismissedAt DateTime      @map("dismissed_at") @db.Timestamptz(3)
+  record      ServiceRecord @relation(fields: [id], references: [id])
+  actor       User          @relation(fields: [actorId], references: [id])
+
+  @@map("alertDismissals")
+}
