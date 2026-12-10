@@ -1,6 +1,6 @@
 # Split hosting
 
-This is a parallel deployment. It does not replace the live demo at `https://undergod.taile60cea.ts.net:8443`, the `fleet-fm031` containers, or their data. Do not enable Funnel, install the systemd unit, or point the live process at PostgreSQL. Atlas provisioning remains rejected.
+This is a parallel deployment. It does not replace the live demo at `https://undergod.taile60cea.ts.net:8443`, the `fleet-fm031` containers, or their data. Funnel port 10000 and `fleet-split-api.service` are the staging path. Do not change the 8443 route or point the live process at PostgreSQL. Atlas provisioning remains rejected.
 
 ## Vercel
 
@@ -27,18 +27,12 @@ When Codex enables ingress, proxy only `127.0.0.1:3011` with `sudo tailscale fun
 
 ## PostgreSQL
 
-This staging layout is not installed. No Vercel project is connected, and no hosted PostgreSQL account has been chosen. Those choices remain pending. Use a native PostgreSQL service on the VM, on its own loopback port. Do not use Docker, and do not copy the live demo database.
+Staging is installed and is not the reviewer demo. Native PostgreSQL 16.16 listens only on `127.0.0.1:5432`. Host connections use SCRAM. The migration role and the `fleet_app` runtime role have distinct credentials, stored only in `/opt/fleet-split/secrets`. The database is a fresh `fleet_demo`. It is not a copy of the live demo.
 
-Create a fresh database named `fleet_demo` or `fleet_demo_<suffix>`. A migration principal runs these commands before the service starts. They do not run at startup and do not print the URI or passwords:
+The migration principal ran `db:migrate:pg` twice, `db:provision-role:pg`, and `db:seed-demo:pg` twice. The second migration had nothing pending. The systemd unit `fleet-split-api.service` runs commit `22ac093` as `fleet-split` on `127.0.0.1:3011` with `FLEET_STORE=postgresql`. Node 24.23.0 and npm 11.21.3 live under `/opt/fleet-split/.node` and do not replace the VM Node. Funnel port 10000 proxies only that listener. Funnel port 8443 still proxies `127.0.0.1:3010`.
 
-```sh
-npm run db:migrate:pg -w @fleet/api
-npm run db:provision-role:pg -w @fleet/api
-npm run db:seed-demo:pg -w @fleet/api
-```
+Vercel project `fleet-maintenance-pg-staging` has no Git connection. Its stable origin is `https://fleet-maintenance-pg-staging.vercel.app`. `APP_ORIGIN` is that origin. The production build needed `npm_config_engine_strict=false` because Vercel supplied Node 24.24.0 and the snapshot requires 24.23.0. That setting is on the Vercel project, not in the reviewed source.
 
-The systemd identity is the login role `fleet_app`. It inherits `fleet_runtime` and is not a superuser. Put only that role's URL in `/opt/fleet-split/secrets/api.env`, with `FLEET_STORE=postgresql` and `APP_ORIGIN` set to the exact public origin. Do not set `FLEET_STORE` on the live 8443 process.
+`npm audit` reports GHSA-7589-6fvf-x4pw, a high ReDoS in `effect@3.20.0`, reached through the Prisma CLI and `@prisma/config`. The same chain is present after `npm ci --omit=dev`. A static import walk of `apps/api/dist/server.js` and the PostgreSQL runtime loads `@prisma/client`, `@prisma/adapter-pg`, and `pg`, and does not load `effect`, `@prisma/config`, or the Prisma CLI. Do not patch that advisory inside this snapshot. It needs its own verified increment before any cutover proposal.
 
-`npm run build` runs `prisma generate` and then compiles. `@prisma/client`, `@prisma/adapter-pg`, and `pg` are runtime dependencies. The Prisma CLI stays a development dependency, so `npm ci --omit=dev` cannot generate the client. Staging uses a full `npm ci` and `npm run build`, then the unit starts `apps/api/dist/server.js`. The listener stays on `127.0.0.1:3011`. If Codex later enables ingress, proxy that port on Funnel port 10000. Do not change the 8443 route.
-
-Rollback is unsetting `FLEET_STORE` and restoring `MONGODB_URI` and `MONGODB_DATABASE`. Do not drop the live MongoDB service, its Funnel route, or its data.
+Rollback of this staging instance is stopping `fleet-split-api.service` and turning off Funnel port 10000. Do not drop the live MongoDB service, its Funnel route, or its data.

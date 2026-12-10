@@ -813,3 +813,19 @@ The rehearsal creates its role and grants in one transaction. Ownership is recor
 ### Independent verification
 
 The first clean checkout run exposed a shared dashboard fixture, and the insight test passed when run serially. The review of the follow-up patch also found unused test variables and browser globals. After Hermes fixed both issues, I ran a locked install, lint, build, and all 13 PostgreSQL tests at default concurrency. All passed, including the browser journey, failed-seed cleanup, role collision, and built server startup. The tested code and lockfile matched the committed version. The reviewer URL returned HTTP 200.
+
+### Staging prompt
+
+> Deploy commit 22ac093 to parallel PostgreSQL staging per /home/radical/.local/state/fleet-maintenance/postgresql-staging-context.md. Use native PostgreSQL and systemd on Oracle and the Vercel same-origin rewrite. Verify both roles, a service cycle and CSV, and record the staging evidence in the prompt log and project docs. Preserve the public reviewer URL and demo.
+
+### Audit prompt
+
+> Check the Prisma dependency audit before proposing cutover. npm reports GHSA-7589-6fvf-x4pw in effect via Prisma CLI, including the omit-dev graph. Verify whether the built server loads that dependency and record the evidence. Keep the reviewed staging application source stable and flag any required package fix for its own verified increment.
+
+### Hermes implementation
+
+Commit `22ac093` is running as `fleet-split-api.service` on `127.0.0.1:3011`. Native PostgreSQL 16.16 listens only on `127.0.0.1:5432`. Funnel port 10000 proxies that listener. Vercel project `fleet-maintenance-pg-staging` has no Git connection. Its stable origin is `https://fleet-maintenance-pg-staging.vercel.app`. Through that origin, readiness returned 200, both roles signed in, the session cookie had no Domain attribute, the manager vehicle list returned 200, the technician vehicle request returned 403, a disposable vehicle moved due to booked to in service to completed, and CSV import returned 1 updated and 1 rejected. The export included that registration. The reviewer URL `https://undergod.taile60cea.ts.net:8443/api/v1/ready` returned 200 before and after. `npm audit` reports GHSA-7589-6fvf-x4pw through `effect@3.20.0`, `@prisma/config@7.10.1`, and Prisma CLI `7.10.1`, including an `npm ci --omit=dev` graph. The built server import walk does not load those modules. No package or application source was changed. Cutover was not proposed.
+
+### Independent staging verification
+
+I checked the Vercel home page and readiness endpoint, then signed in and reloaded in Chrome as both roles. I independently exercised the full service lifecycle through the Vercel API and archived the synthetic vehicle afterward. The MongoDB reviewer readiness endpoint still returned HTTP 200.

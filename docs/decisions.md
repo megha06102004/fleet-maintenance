@@ -249,3 +249,9 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** Extend the PostgreSQL browser journey to notes, unassignment, search filters, page two, archive and restore, the mobile viewport, and the next due alert. Give the insight fixture its own database. Create a rehearsal role in one transaction, and drop that role only after the create commits. Keep the public demo on MongoDB.
 - **Rejected:** Altering an existing role when the generated name collides, sharing the insight fixture with concurrent writers, and installing the Oracle or Vercel staging layout.
 - **Why:** The browser journey passed those checks on a disposable database. A colliding role kept its password and grants. A failed seed removed only its own database and role. The live URL still returned ready. No Vercel project or hosted PostgreSQL account is connected.
+
+## Decision 42 — Stage PostgreSQL beside the reviewer demo
+
+- **Chose:** Install commit `22ac093` as a separate Oracle systemd service and a separate Vercel project. Use native PostgreSQL 16 on loopback, distinct SCRAM migration and runtime roles, and a fresh synthetic seed. Leave the 8443 reviewer URL, its MongoDB stack, and its submission credentials unchanged.
+- **Rejected:** Changing the reviewed application source to silence GHSA-7589-6fvf-x4pw, and treating the staging URL as the reviewer deployment.
+- **Why:** The built server imports `@prisma/client`, `@prisma/adapter-pg`, and `pg`. It does not import `effect`, `@prisma/config`, or the Prisma CLI. `npm audit` still reports GHSA-7589-6fvf-x4pw through `effect@3.20.0` because the Prisma CLI is present, including in an `npm ci --omit=dev` graph. That package fix needs its own verified increment. Staging readiness, both roles, a service cycle, and CSV were observed on the staging origin. The reviewer URL returned ready before and after.

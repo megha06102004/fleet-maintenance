@@ -21,3 +21,4 @@ venv/
 *.pem
 *.key
 coverage/
+.vercel
