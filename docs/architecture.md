@@ -33,7 +33,7 @@ From the repository root, use `nvm install` if the pinned runtime is absent, the
 | `npm run build` | Compile Express and bundle the React app. |
 | `npm start` | Serve the completed build on `http://127.0.0.1:3000`; override `HOST` and `PORT`. |
 | `npm run smoke` | Build and verify the HTML/module entry, OpenAPI health examples and media types, HTTP 200/400/404, and HEAD through the Vite proxy and Express production origin. No database or browser dependency. |
-| `npm run db:provision-role --workspace @fleet/api` | Idempotently create or replace the `fleetRuntime` role on `MONGODB_DATABASE`. A deployment admin runs this; application startup does not. |
+| `npm run db:provision-role --workspace @fleet/api` | Idempotently create or replace the `fleetRuntime` role on a self-managed `MONGODB_DATABASE`. A deployment admin runs this; application startup does not. Do not point it at Atlas. |
 | `npm run db:seed-demo --workspace @fleet/api` | Insert missing demo identities into an already migrated `fleet_demo` or `fleet_demo_<suffix>` database. Requires `MONGODB_URI`, `MONGODB_DATABASE`, and two distinct `FLEET_DEMO_MANAGER_PASSWORD` and `FLEET_DEMO_TECHNICIAN_PASSWORD` values. Optional `FLEET_DEMO_AS_OF` is a UTC instant; otherwise the seed uses the current time. The command does not run at startup and does not print passwords. |
 | `npm run test:e2e` | Run the Playwright journeys against the built app and a fresh loopback database. Build first. Set `MONGODB_TEST_URI` or, for the restricted runtime role, `MONGODB_AUTH_TEST_URI` on `127.0.0.1:37119`. `FLEET_CHROME` selects an installed Chrome; otherwise the runner uses `/usr/bin/google-chrome` when present, or Playwright's Chromium after `npx playwright install chromium`. Traces and video are not recorded. |
 | `node apps/api/perf/run.mjs` | Measure local read-path baselines. Requires Node 24.23.0 and `MONGODB_AUTH_TEST_URI` for an explicit `127.0.0.1` `rs0` direct connection. Optional `K6_BIN` must be k6 2.0.0; otherwise the runner uses the pinned binary at `~/.local/state/fleet-maintenance/tooling/k6-v2.0.0/k6`. The runner creates the listener, database, runtime user, and seed, then drops only those. It does not accept another host or print credentials. |
@@ -101,7 +101,7 @@ FM-009 accepts an optional odometer on the existing manager PATCH. A higher read
 
 FM-010 adds `serviceEvents` and a store that appends only inside the caller's active MongoDB transaction. An inactive session is rejected before any write. The caller supplies the positive safe-integer sequence; the store does not allocate one with a count or maximum. Reads are scoped to one service record, optionally after a sequence, and limited to 100. Event details are a discriminated union: empty `created`, `statusChanged` with `from`/`to` of `due`, `booked`, `in_service`, or `completed`, assignment events with a technician ID, and a trimmed note of 1–2000 code points. A null actor is allowed only on `created`. There is no edit or delete function and no public timeline route. Status transition rules remain with the future service callers. [MongoDB transactions](https://www.mongodb.com/docs/drivers/node/current/crud/transactions/)
 
-The versioned runtime role `fleetRuntime` grants only `users` find, `sessions` find/insert/remove, `vehicles` find/insert/update, `odometerReadings` find/insert, `serviceEvents` find/insert, `serviceRecords` find/insert/update, `assignments` find/insert/remove, and `alertDismissals` find/insert. It inherits no roles. Self-managed MongoDB applies that list with [`createRole`](https://www.mongodb.com/docs/manual/reference/command/createRole/) through the explicit CLI. Atlas custom roles use the same action list in the [Atlas UI or API](https://www.mongodb.com/docs/atlas/security-add-mongodb-roles/); this CLI is not an Atlas provisioner. The no-auth Compose fixture stays local development only. CI does not set `MONGODB_AUTH_TEST_URI`; the authenticated denial proof is an opt-in loopback replica-set check and removes its temporary user, role, and database without stopping either daemon.
+The versioned runtime role `fleetRuntime` grants only `users` find, `sessions` find/insert/remove, `vehicles` find/insert/update, `odometerReadings` find/insert, `serviceEvents` find/insert, `serviceRecords` find/insert/update, `assignments` find/insert/remove, and `alertDismissals` find/insert. It inherits no roles. Self-managed MongoDB applies that list with [`createRole`](https://www.mongodb.com/docs/manual/reference/command/createRole/) through the explicit CLI. That command is the local rehearsal path only. Atlas rolls back roles created with database commands, so a hosted cluster must receive the same list as an Atlas custom database role. This CLI is not an Atlas provisioner. The no-auth Compose fixture stays local development only. CI does not set `MONGODB_AUTH_TEST_URI`; the authenticated denial proof is an opt-in loopback replica-set check and removes its temporary user, role, and database without stopping either daemon.
 
 ## Manual service records
 
@@ -211,7 +211,28 @@ Add identity, fleet, servicing, and reporting modules only as their behavior lan
 
 Apply the same authorization scope to details, lists, totals, timelines, and other role-visible projections. A separately deployed worker is an option only if a sleeping host cannot meet the agreed timing requirement.
 
-Atlas Free plus a single Render Free web service is a candidate topology, not a deployment decision. Check runtime compatibility, transaction support, scoped database roles, and wake behavior before provisioning. Report cold-start behavior separately from steady-state performance.
+Atlas Free plus one Render Free web service is the documented same-origin recipe, not a deployment. Nothing in this section was provisioned or observed. Cold-start time stays blank until a hosted request is measured.
+
+The production process serves `apps/web/dist` and the API from one Express listener. `APP_ORIGIN` must be that public `https` origin, with no path, trailing slash, credentials, query, or fragment. Do not put the browser bundle on a second host: the session cookie and same-origin header are checked against that one origin. A split Vercel and Render layout is not this recipe.
+
+Use two database principals. The migration principal creates collections and indexes, runs `npm run db:migrate -w @fleet/api`, and then runs `npm run db:seed-demo -w @fleet/api` against a `fleet_demo` or `fleet_demo_<suffix>` database. The runtime principal is the only identity in the web service's `MONGODB_URI`. It is not a migration user and it does not inherit another role. Set `MONGODB_DATABASE` to that same demo database and `authSource` to it. Passwords stay in the host secret store. The seed still refuses to run at startup.
+
+Do not run `db:provision-role` against Atlas. Atlas rolls back `createRole` and `updateRole`. Create `fleetRuntime` in the [Atlas custom-role UI or Admin API](https://www.mongodb.com/docs/atlas/security-add-mongodb-roles/) with no inherited roles and only these collection actions, then assign that custom role to the runtime database user. The action names are the Atlas forms of the grants in `apps/api/src/db/runtime-role.ts`.
+
+| Collection | Self-managed actions | Atlas custom-role actions |
+| --- | --- | --- |
+| `users` | find | `FIND` |
+| `sessions` | find, insert, remove | `FIND`, `INSERT`, `REMOVE` |
+| `vehicles` | find, insert, update | `FIND`, `INSERT`, `UPDATE` |
+| `odometerReadings` | find, insert | `FIND`, `INSERT` |
+| `serviceEvents` | find, insert | `FIND`, `INSERT` |
+| `serviceRecords` | find, insert, update | `FIND`, `INSERT`, `UPDATE` |
+| `assignments` | find, insert, remove | `FIND`, `INSERT`, `REMOVE` |
+| `alertDismissals` | find, insert | `FIND`, `INSERT` |
+
+Each resource is that demo database and one collection. Do not grant cluster-wide actions, `drop`, `createCollection`, or user administration to the runtime role. [Atlas unsupported commands](https://www.mongodb.com/docs/atlas/unsupported-commands/) are why the local `createRole` rehearsal is not hosted proof.
+
+The local rehearsal used a disposable `fleet_demo_<32 hex>` database on the authenticated loopback `rs0` fixture, MongoDB 8.0.38. Migration, a repeated `db:provision-role`, and a runtime user limited to `fleetRuntime` completed. That user could find `users` and could not drop the database, update `serviceEvents`, insert a user, or drop `serviceEvents` (MongoDB code 13). Two seed runs left 2 users and 3 vehicles, and the manager password hash did not change. Through the built API on that runtime connection, health was 200, both demo roles signed in, the manager vehicle list and dashboard were 200, the technician vehicle list was 403, and the technician service list was 200. Cleanup dropped only that database, its users, and its roles. `npm ci`, the four smoke checks, and the Playwright journey also passed on this commit. Hosted role creation, migration, seed, wake time, and both-role checks remain pending.
 
 ## Completing a service
 
@@ -243,4 +264,4 @@ The browser suite creates a `fleet_demo_<32 hex>` database, migrates it, and dro
 | 9. Timeline | A note is rendered as text. The selected record has no edit or delete control. | Timeline tests reject edits and roll back a failed append. |
 | 10. Alerts | Dismiss refreshes the badge to zero while overdue vehicles stay at one. After a valid completion, the injected clock and targeted reconciliation make the next cycle visible in the alerts list. | Overdue tests cover grace boundaries, idempotent dismissal, and the next cycle. |
 
-Publication remains a human decision. `SUBMISSION.md` is still a placeholder. These checks do not deploy the application.
+Publication remains a human decision. `SUBMISSION.md` records the local evidence and leaves the public repository URL, live URL, and demo passwords pending. These checks do not deploy the application.

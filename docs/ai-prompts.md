@@ -643,3 +643,21 @@ The snapshot passed the locked install, lint, typecheck, build, four smoke tests
 ### What I corrected and how
 
 I found that the first draft fetched and ranked the entire technician population in Node. I asked Hermes to keep ranking and pagination in MongoDB. The second draft did that but accumulated all of a technician's assignments and record documents in lookup arrays. I asked Hermes to test a coalesced unwind so MongoDB could stream the assignments at high fan-out. Hermes measured the coalesced form against the original, then kept it after it returned matching pages and improved the bounded local benchmark.
+
+## FM-031 — Local release rehearsal
+
+### Prompt
+
+> Prepare FM-031 from 77e7988. Rehearse migration, least-privilege runtime access, idempotent demo seeding, and both-role smoke against a disposable local replica set, then update the submission draft and release docs with verified evidence. Preserve the application and leave live fields pending until hosting is authorized and observed.
+
+### Review prompts
+
+> Use the FM-031 context at /home/radical/.local/state/fleet-maintenance/FM-031-context.md and its authenticated loopback fixture via FM-031-auth-test.env in the same directory. Codex owns those MongoDB processes, so clean up only your disposable database resources.
+
+> For the Atlas Free deployment recipe, map the existing runtime grants through Atlas custom database roles. Atlas rolls back roles created with database commands, so distinguish hosted provisioning from the local provisioning rehearsal.
+
+### Hermes implementation
+
+Hermes did not change application behavior. From `77e7988`, `npm ci` and `npm run smoke` passed four checks. A disposable `fleet_demo_<32 hex>` database on the authenticated loopback fixture, MongoDB 8.0.38, was empty before it was marked owned. Migration, a repeated self-managed `db:provision-role`, and one runtime user limited to `fleetRuntime` completed. That user could find `users`. Dropping the database, updating `serviceEvents`, inserting a user, and dropping `serviceEvents` each returned MongoDB code 13. Two demo seeds left 2 users and 3 vehicles, and the manager password hash did not change. The built API on that runtime connection returned health 200, both role sign-ins, manager vehicles and dashboard 200, technician vehicles 403, and the technician service list 200. Cleanup dropped only that database, its users, and its roles. The Playwright journey then passed. No password, connection string, or fixture was written to Git.
+
+The release notes map those same grants to Atlas `FIND`, `INSERT`, `UPDATE`, and `REMOVE` actions on one demo database. They tell the operator not to run `db:provision-role` against Atlas, because Atlas rolls back `createRole` and `updateRole`. The public repository URL, live URL, hosted role, hosted seed, and demo passwords remain pending.

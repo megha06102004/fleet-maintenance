@@ -180,4 +180,10 @@ Log the decisions that actually shaped this codebase — at least five real trad
 
 - **Chose:** Keep the dashboard snapshot and bound the technician page with `$sort` and `$facet`. Coalesce the assignment lookup with `$unwind`, then probe each streamed service record and `$group` the counts. The 100× `executionStats` name `assignments_technician_record` and `_id_`.
 - **Rejected:** Buffering every assignment or service record for one technician in a lookup array, ranking the page in application memory, `$unionWith` inside the snapshot, and a new index. The array form was faster but can hit the per-lookup memory limit.
-- **Why:** On the same disposable 100× data, the pipeline page took 8.7 seconds and its explain took 10.2 seconds. The coalesced page took 4.5 seconds and its explain took 5.2 seconds, with the same counts. k6 dashboard p95 fell from 146–160 ms to 85–86 ms at 1×. Both 100× diagnostic requests returned 200, with a 5.6-second median against the earlier 10.6-second median. The description scan is unchanged.
+- **Why:** On the same disposable 100× data, the pipeline page took 8.7 seconds and its explain took 10.2 seconds. The coalesced page took 4.5 seconds and its explain took 5.2 seconds, with the same counts. k6 dashboard p95 fell from 146–160 ms to 85–86 ms at 1×. Both 100× diagnostic requests returned 200, with a 5.6-second median against the earlier 10.6-second median. The description scan is unchanged. This choice stays reversible if a later measurement shows the coalesced page is no longer faster or exceeds the lookup limit.
+
+## Decision 31 — Do not send local role commands to Atlas
+
+- **Chose:** Keep the free-host recipe unprovisioned. Map `fleetRuntime` to an Atlas custom database role with the same collection actions and no inherited roles. Use a separate migration principal for schema and seed, and put only the runtime user in the web service.
+- **Rejected:** Running `db:provision-role` against Atlas, treating the loopback `createRole` rehearsal as hosted proof, and splitting the browser onto a second origin.
+- **Why:** Atlas rolls back roles created with database commands. The local rehearsal proved those commands on self-managed MongoDB 8.0.38 and then dropped only that database. No Atlas project, Render service, public URL, or demo password was created.
