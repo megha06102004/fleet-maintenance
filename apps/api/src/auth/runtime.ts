@@ -4,6 +4,7 @@ import { isDatabaseName } from '../db/target.ts';
 import { configuredOverduePolicy } from '../alerts/policy.ts';
 import type { OverduePolicy } from '../alerts/policy.ts';
 import type { AccountStore } from './accounts.ts';
+import type { InsightStore } from '../insights/store.ts';
 import type { FleetStore } from '../vehicles/store.ts';
 import type { WorkStore } from '../services/work.ts';
 
@@ -15,6 +16,7 @@ export interface AuthDependencies {
   accounts?: AccountStore;
   fleet?: FleetStore;
   work?: WorkStore;
+  insights?: InsightStore;
 }
 
 export function createAuthRuntime(env = process.env) {

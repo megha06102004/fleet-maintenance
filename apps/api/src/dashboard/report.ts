@@ -6,7 +6,7 @@ import type { ServiceStatus } from '../timeline/events.ts';
 const dayMs = 24 * 60 * 60 * 1000;
 const weekMs = 7 * dayMs;
 
-function weekStarts(now: Date) {
+export function weekStarts(now: Date) {
   const midnight = new Date(now);
   midnight.setUTCHours(0, 0, 0, 0);
   const daysSinceMonday = (midnight.getUTCDay() + 6) % 7;

@@ -225,3 +225,9 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** Put booking, start, completion, and due-cycle reconciliation on the opt-in work and fleet stores. MongoDB remains the default. Each write uses one transaction. A serialization failure, a deadlock, or either preventive unique index is retried at most three times, and the retry wraps the transaction instead of looping inside it.
 - **Rejected:** Reading a PostgreSQL URL from `createAuthRuntime`, and moving search, alerts, or the dashboard in the same change.
 - **Why:** The public demo must keep using MongoDB. The fixture test proved the version check, the assignment check, a monotonic completion baseline, and one due cycle when two reconciliations raced. No local MongoDB replica set was listening, so that suite was not rerun.
+
+## Decision 38 — Add PostgreSQL reads without selecting them
+
+- **Chose:** Put service search, CSV export, overdue alerts, dismissal, and dashboard reads on one opt-in insight store. MongoDB remains the default. Search escapes `%`, `_`, and `\` before `ILIKE`. Null schedules sort last in either direction. Dashboard reads share one repeatable-read transaction. A repeated dismissal keeps the first actor and time.
+- **Rejected:** Reading a PostgreSQL URL from `createAuthRuntime`, and copying the live demo database in the same change.
+- **Why:** The public demo must keep using MongoDB. The fixture test proved role scope, wildcard escaping, CSV order, one dismissal, and a dashboard overdue count that still includes a dismissed alert. No local MongoDB replica set was listening, so that suite was not rerun.

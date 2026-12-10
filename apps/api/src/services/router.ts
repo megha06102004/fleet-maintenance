@@ -8,11 +8,10 @@ import type { AuthDependencies } from '../auth/runtime.ts';
 import { allows, serviceScope } from '../authz/policy.ts';
 import { jsonInputError, parseJson, requireJson } from '../http-json.ts';
 import { mongoWork } from './work.ts';
+import { mongoInsights } from '../insights/store.ts';
 import { publicAssignment } from './assignments.ts';
 import { bookingInput, completionInput, createServiceRecord, editServiceDescription, historyOptions, parseServiceRecordId, serviceListOptions } from './model.ts';
 import { publicServiceRecord } from './records.ts';
-import { searchServiceRecords } from './search.ts';
-import { streamServiceHistory } from './export.ts';
 import { noteInput, parseNoteJson, timelineOptions } from './timeline-input.ts';
 
 function serviceErrors(
@@ -34,6 +33,10 @@ export function createServiceRecordsRouter(deps?: AuthDependencies) {
   const work = () => {
     if (!deps) throw new Error('Service storage is unavailable');
     return deps.work ?? mongoWork(deps.db);
+  };
+  const insights = () => {
+    if (!deps) throw new Error('Service storage is unavailable');
+    return deps.insights ?? mongoInsights(deps.db);
   };
   const write = [withPrincipal(deps, (principal, _req, res, next) => {
     if (!allows(principal, 'service:create')) return problem(res, 'FORBIDDEN');
@@ -62,7 +65,7 @@ export function createServiceRecordsRouter(deps?: AuthDependencies) {
     if (!list) return problem(response, 'INVALID_SERVICE_QUERY');
     if (!deps) throw new Error('Service storage is unavailable');
     if (list.mode === 'search') {
-      const { items, total } = await searchServiceRecords(deps.db, scope, list.options);
+      const { items, total } = await insights().search(scope, list.options);
       response.json({ items: items.map(publicServiceRecord), total, page: list.options.page, limit: list.options.limit });
       return;
     }
@@ -115,7 +118,7 @@ export function createServiceRecordsRouter(deps?: AuthDependencies) {
   router.get('/export.csv', withPrincipal(deps, async (principal, _request, response) => {
     if (!allows(principal, 'service:export')) return problem(response, 'FORBIDDEN');
     if (!deps) throw new Error('Service storage is unavailable');
-    await streamServiceHistory(deps.db, response);
+    await insights().streamHistory(response);
   }));
   router.get('/:id/timeline', withPrincipal(deps, async (principal, request, response) => {
     const scope = serviceScope(principal, 'service:read');
