@@ -30,7 +30,7 @@ Session expiry is not an index. A later increment deletes expired rows. PostgreS
 
 1. Baseline and foundation checks. Relational tables, checks, partial indexes, grants, the unused driver pin, and this plan. No API adapter.
 2. Auth. Map sessions and users without changing cookie, CSRF, or the 24-hex principal id. The store is opt-in. The running process still uses MongoDB.
-3. Vehicles and odometer history. Keep the conditional increase and the same-transaction reading insert.
+3. Vehicles and odometer history. The store is opt-in. The running process still uses MongoDB. Conditional increases and reading inserts stay in one transaction. Due reconciliation stays on the MongoDB path until its own increment.
 4. Service records, assignments, and timeline. Keep version fences and append-only events.
 5. Booking, start, completion, and due reconciliation. Use one interactive transaction and at most three retries on SQLSTATE `40001` or a unique-index race. Do not loop inside the transaction callback.
 6. Search, CSV, alerts, and dashboard. Escape substring wildcards and keep the current sort keys, including null schedules last.

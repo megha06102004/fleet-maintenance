@@ -39,6 +39,7 @@ The assignment's roughly 12 hours is a sizing guide, not an elapsed measurement.
 | Split host, not cut over | Prepare Vercel, a systemd Oracle API, and Atlas least-privilege steps without touching the live demo. | The rewrite targets unused Funnel port 10000. The unit binds `127.0.0.1:3011` as `fleet-split`. The Atlas steps are superseded by the PostgreSQL baseline. Nothing was installed or enabled. |
 | PostgreSQL baseline | Replace the Atlas plan with relational constraints and a Prisma Migrate baseline. Leave the live demo unchanged. | Prisma 7.10.1 applied the baseline and the foundation checks to a disposable PostgreSQL 16 loopback database. A repeat deploy found nothing pending. The driver packages are pinned. The API and the public demo still use MongoDB. |
 | PostgreSQL auth | Add Prisma user and session access without changing cookies, CSRF, revocation, or the live demo. | The store is opt-in. `createAuthRuntime` still opens MongoDB. A fixture test signed in both roles, revoked one of two sessions, and left the expired row in place. |
+| PostgreSQL vehicles | Move vehicle reads, writes, and odometer history to an opt-in Prisma store. Keep authorization, pagination, archive, and monotonic updates. | The fixture test covered both roles' authorization, cursor pages, archive, registration races, and concurrent odometer increases. No local MongoDB replica set was listening, so the existing MongoDB suite was not rerun. The MongoDB store still calls the previous queries. |
 
 ## Actual cuts and deferred work
 

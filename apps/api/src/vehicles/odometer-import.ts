@@ -2,6 +2,7 @@ import type { Request } from 'express';
 import type { Db, ObjectId } from 'mongodb';
 import { registration } from './model.ts';
 import { applyOdometerPatch } from './odometer.ts';
+import type { OdometerPatch } from './odometer.ts';
 
 const byteLimit = 64 * 1024;
 const rowLimit = 250;
@@ -93,7 +94,12 @@ function preflight(text: string): { code: FileError } | { records: string[][] } 
   return { records: data };
 }
 
-async function importRow(db: Db, actorId: ObjectId, row: number, cells: string[]): Promise<RowResult> {
+async function importRow(
+  actorId: ObjectId,
+  row: number,
+  cells: string[],
+  apply: (input: Parameters<typeof applyOdometerPatch>[1]) => Promise<OdometerPatch>,
+): Promise<RowResult> {
   const [identifier, odometer] = cells;
   const normalized = registration.safeParse(identifier);
   const value = odometer?.trim() ?? '';
@@ -102,7 +108,7 @@ async function importRow(db: Db, actorId: ObjectId, row: number, cells: string[]
     return { row, status: 'rejected', code: 'INVALID_ODOMETER_ROW' };
   }
   try {
-    const result = await applyOdometerPatch(db, { registrationNormalized: normalized.data, actorId, reading, metadata: {} });
+    const result = await apply({ registrationNormalized: normalized.data, actorId, reading, metadata: {} });
     if (result.kind === 'missing') return { row, status: 'rejected', code: 'VEHICLE_NOT_FOUND' };
     if (result.kind === 'lower') return { row, status: 'rejected', code: 'ODOMETER_REGRESSION' };
     return { row, status: result.kind === 'increased' ? 'updated' : 'unchanged' };
@@ -112,11 +118,16 @@ async function importRow(db: Db, actorId: ObjectId, row: number, cells: string[]
   }
 }
 
-export async function importOdometerRows(db: Db, actorId: ObjectId, records: string[][]) {
+export async function importOdometerRows(
+  db: Db,
+  actorId: ObjectId,
+  records: string[][],
+  apply: (input: Parameters<typeof applyOdometerPatch>[1]) => Promise<OdometerPatch> = (input) => applyOdometerPatch(db, input),
+) {
   const rows: RowResult[] = [];
   const totals = { updated: 0, unchanged: 0, rejected: 0 };
   for (const [index, cells] of records.entries()) {
-    const result = await importRow(db, actorId, index + 2, cells);
+    const result = await importRow(actorId, index + 2, cells, apply);
     rows.push(result);
     totals[result.status]++;
   }

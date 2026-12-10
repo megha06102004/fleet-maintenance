@@ -4,6 +4,7 @@ import { isDatabaseName } from '../db/target.ts';
 import { configuredOverduePolicy } from '../alerts/policy.ts';
 import type { OverduePolicy } from '../alerts/policy.ts';
 import type { AccountStore } from './accounts.ts';
+import type { FleetStore } from '../vehicles/store.ts';
 
 export interface AuthDependencies {
   db: Db;
@@ -11,6 +12,7 @@ export interface AuthDependencies {
   secure: boolean;
   overdue?: OverduePolicy;
   accounts?: AccountStore;
+  fleet?: FleetStore;
 }
 
 export function createAuthRuntime(env = process.env) {

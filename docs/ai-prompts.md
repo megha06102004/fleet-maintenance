@@ -719,3 +719,11 @@ The first baseline commit left the stored email length, label text, due-write fe
 ### Hermes implementation
 
 Login, session lookup, and logout go through an account store. The MongoDB implementation is the default, and `createAuthRuntime` does not read a PostgreSQL URL. The Prisma store is used only when a caller passes it. It keeps 24-hex ids, the same cookie, CSRF header, and problem responses. The first write stored the session expiry 5.5 hours early because the host time zone was applied to a naive timestamp. The pool now sets `TimeZone=UTC`. The fixture test then signed in both roles, rejected a forged origin, revoked one of two sessions, left an expired session stored, and could not delete a user who still had a session. No fixture rows remained. Typecheck and the auth lint passed. Graphify 0.9.54 refreshed the local AST graph to 1,059 nodes, 1,974 edges, and 79 communities. The public demo was not changed.
+
+### Vehicle prompt
+
+> Migrate vehicle reads and writes plus odometer history to Prisma/PostgreSQL per /home/radical/.local/state/fleet-maintenance/postgresql-prisma-context.md. Preserve authorization, 24-hex IDs, pagination, archive behavior, monotonic concurrent odometer updates, and atomic reading history; keep the MongoDB demo live, test both stores, update the prompt log, and commit locally.
+
+### Hermes implementation
+
+Vehicle list, detail, create, edit, archive, and odometer history go through a fleet store. The MongoDB implementation remains the default and still calls the previous queries, including preventive due reconciliation. `createAuthRuntime` does not select the PostgreSQL store. The Prisma store locks the vehicle row and writes a higher reading with its history in one transaction. It does not create due records. The fixture test proved manager authorization, 24-hex ids, cursor pages, idempotent archive, a registration race, and concurrent increases that finished at 40. A missing actor rolled the vehicle and reading writes back. No fixture rows remained. No local MongoDB replica set was listening, so the existing MongoDB vehicle suite was not rerun. Graphify 0.9.54 refreshed the local AST graph to 1,086 nodes, 2,037 edges, and 77 communities. The public demo was not changed.

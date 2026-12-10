@@ -207,3 +207,9 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** Keep login, session lookup, and logout on one account store. The MongoDB store remains the default. A PostgreSQL store is used only when a caller passes it. Session writes use UTC so the stored instant matches the JavaScript clock.
 - **Rejected:** Reading `DATABASE_URL` inside `createAuthRuntime`, and replacing vehicle, service, alert, or dashboard access in the same change.
 - **Why:** The public demo must keep using MongoDB. The fixture test proved both roles, cookie attributes, CSRF rejection, revocation of one session, and expiry without deleting the row. A user with an open session cannot be deleted, which is stricter than MongoDB and already planned.
+
+## Decision 35 — Add PostgreSQL vehicles without selecting them
+
+- **Chose:** Put vehicle list, detail, create, edit, archive, and odometer history behind the same store interface. MongoDB remains the default and still reconciles preventive due dates. The PostgreSQL store locks the vehicle row, writes a higher reading and its history in one transaction, and does not call the MongoDB due worker.
+- **Rejected:** Reading a PostgreSQL URL from `createAuthRuntime`, and moving service, alert, or dashboard queries in the same change.
+- **Why:** The public demo must keep using MongoDB. The fixture test proved manager authorization, cursor pagination, idempotent archive, a registration race, and concurrent increases that finished at the highest reading. A failed history insert rolled the vehicle write back. No local MongoDB replica set was listening, so that suite was not rerun.
