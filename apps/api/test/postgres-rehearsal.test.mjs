@@ -4,11 +4,13 @@ import { randomBytes } from 'node:crypto';
 import { test } from 'node:test';
 import pg from 'pg';
 import { createAuthRuntime } from '../src/auth/runtime.ts';
+import { SeedRefusal } from '../src/db/seed-demo.ts';
 import { createPostgresRuntime } from '../src/db/postgres-runtime.ts';
 import {
   assertRehearsalAdmin,
   dropRehearsal,
   rehearse,
+  RehearsalRoleCollision,
   rehearsalDatabasePattern,
   rollbackPlan,
 } from '../src/db/postgres-rehearse.ts';
@@ -88,5 +90,77 @@ test('rehearsal script migrates, restricts the role, and drops only its database
     assert.notEqual(named[1], created.name);
   } finally {
     await dropRehearsal(process.env.DATABASE_URL, created.name, created.role);
+  }
+});
+
+test('a colliding rehearsal role is left unchanged and only the new database is dropped', { timeout: 180000, skip: process.env.DATABASE_URL ? false : 'DATABASE_URL is not set' }, async () => {
+  loopback(process.env.DATABASE_URL);
+  const unrelatedName = `fleet_demo_${randomBytes(16).toString('hex')}`;
+  const existingRole = `fleet_app_${randomBytes(4).toString('hex')}`;
+  const existingPassword = randomBytes(18).toString('hex');
+  const admin = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await admin.connect();
+  const fixture = await admin.query('SELECT current_database() AS name');
+  const fixtureName = fixture.rows[0].name;
+  await admin.query(`CREATE DATABASE ${pg.escapeIdentifier(unrelatedName)}`);
+  await admin.query(`CREATE ROLE ${pg.escapeIdentifier(existingRole)} LOGIN PASSWORD ${admin.escapeLiteral(existingPassword)} NOSUPERUSER NOCREATEDB NOCREATEROLE`);
+  await admin.query(`GRANT CONNECT ON DATABASE ${pg.escapeIdentifier(fixtureName)} TO ${pg.escapeIdentifier(existingRole)}`);
+  try {
+    await assert.rejects(
+      rehearse(process.env.DATABASE_URL, {
+        managerPassword: randomBytes(18).toString('hex'),
+        technicianPassword: randomBytes(18).toString('hex'),
+        asOf: new Date('2026-06-17T12:00:00.000Z'),
+      }, existingRole),
+      (error) => error instanceof RehearsalRoleCollision,
+    );
+    const unrelatedStill = await admin.query('SELECT 1 FROM pg_database WHERE datname = $1', [unrelatedName]);
+    assert.equal(unrelatedStill.rowCount, 1);
+    const members = await admin.query('SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid JOIN pg_roles u ON u.oid = m.member WHERE r.rolname = $1 AND u.rolname = $2', ['fleet_runtime', existingRole]);
+    assert.equal(members.rowCount, 0);
+    const fixtureStill = await admin.query('SELECT 1 FROM pg_database WHERE datname = $1', [fixtureName]);
+    assert.equal(fixtureStill.rowCount, 1);
+    const login = new pg.Client({ connectionString: process.env.DATABASE_URL.replace(/\/\/[^@]*@/, `//${existingRole}:${encodeURIComponent(existingPassword)}@`) });
+    await login.connect();
+    await login.end();
+  } finally {
+    await admin.query(`REVOKE CONNECT ON DATABASE ${pg.escapeIdentifier(fixtureName)} FROM ${pg.escapeIdentifier(existingRole)}`).catch(() => undefined);
+    await admin.query(`DROP DATABASE IF EXISTS ${pg.escapeIdentifier(unrelatedName)} WITH (FORCE)`).catch(() => undefined);
+    await admin.query(`DROP ROLE IF EXISTS ${pg.escapeIdentifier(existingRole)}`).catch(() => undefined);
+    await admin.end();
+  }
+});
+
+test('a failed rehearsal seed drops only the database and role it created', { timeout: 180000, skip: process.env.DATABASE_URL ? false : 'DATABASE_URL is not set' }, async () => {
+  loopback(process.env.DATABASE_URL);
+  const unrelatedName = `fleet_demo_${randomBytes(16).toString('hex')}`;
+  const unrelatedRole = `fleet_app_${randomBytes(4).toString('hex')}`;
+  const attemptedRole = `fleet_app_${randomBytes(4).toString('hex')}`;
+  const admin = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await admin.connect();
+  const fixture = await admin.query('SELECT current_database() AS name');
+  await admin.query(`CREATE DATABASE ${pg.escapeIdentifier(unrelatedName)}`);
+  await admin.query(`CREATE ROLE ${pg.escapeIdentifier(unrelatedRole)} NOLOGIN`);
+  try {
+    await assert.rejects(
+      rehearse(process.env.DATABASE_URL, {
+        managerPassword: 'same-synthetic-password',
+        technicianPassword: 'same-synthetic-password',
+        asOf: new Date('2026-06-17T12:00:00.000Z'),
+      }, attemptedRole),
+      (error) => error instanceof SeedRefusal && error.code === 'input',
+    );
+    const unrelatedDb = await admin.query('SELECT 1 FROM pg_database WHERE datname = $1', [unrelatedName]);
+    assert.equal(unrelatedDb.rowCount, 1);
+    const dropped = await admin.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [attemptedRole]);
+    assert.equal(dropped.rowCount, 0);
+    const kept = await admin.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [unrelatedRole]);
+    assert.equal(kept.rowCount, 1);
+    const fixtureStill = await admin.query('SELECT 1 FROM pg_database WHERE datname = $1', [fixture.rows[0].name]);
+    assert.equal(fixtureStill.rowCount, 1);
+  } finally {
+    await admin.query(`DROP DATABASE IF EXISTS ${pg.escapeIdentifier(unrelatedName)} WITH (FORCE)`).catch(() => undefined);
+    await admin.query(`DROP ROLE IF EXISTS ${pg.escapeIdentifier(unrelatedRole)}`).catch(() => undefined);
+    await admin.end();
   }
 });

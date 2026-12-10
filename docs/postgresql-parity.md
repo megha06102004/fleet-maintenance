@@ -35,19 +35,11 @@ Session expiry is not an index. A later increment deletes expired rows. PostgreS
 5. Booking, start, completion, and due reconciliation. Use one interactive transaction and at most three retries on SQLSTATE `40001` or a unique-index race. Do not loop inside the transaction callback. The opt-in stores now do this. `createAuthRuntime` still leaves them unset, and the running process still uses MongoDB.
 6. Search, CSV, alerts, and dashboard. Escape substring wildcards and keep the current sort keys, including null schedules last. The opt-in insight store now does this. `createAuthRuntime` still leaves it unset, and the running process still uses MongoDB.
 7. Fresh synthetic seed and the existing API tests against PostgreSQL. Do not copy the live demo database. The seed, migration, and least-privilege role commands are explicit. Startup selects PostgreSQL only when `FLEET_STORE=postgresql` is set. The public demo still uses MongoDB.
-8. Cutover rehearsal. Switch only a disposable environment. Rollback is unsetting `FLEET_STORE` and restoring `MONGODB_URI` and `MONGODB_DATABASE`. Do not drop the live MongoDB service, its Funnel route, or its data until an independent check passes. `npm run db:rehearse:pg --workspace @fleet/api` creates only a `fleet_demo_<32 hex>` database. `--drop` removes only that database and its `fleet_app_<suffix>` role.
+8. Cutover rehearsal. Switch only a disposable environment. Rollback is unsetting `FLEET_STORE` and restoring `MONGODB_URI` and `MONGODB_DATABASE`. Do not drop the live MongoDB service, its Funnel route, or its data until an independent check passes. `npm run db:rehearse:pg --workspace @fleet/api` creates only a `fleet_demo_<32 hex>` database. `--drop` removes only that database and its `fleet_app_<suffix>` role. A failed migration, role create, or seed drops only the database and role that invocation created. The generated role is created in one transaction and is not altered if the name already exists.
 
 ## Parity gaps
 
-The PostgreSQL API and browser checks passed on a disposable database. The MongoDB API suite passed 57 checks on a disposable 8.0.38 replica set, and the MongoDB browser journey passed with the restricted runtime role. These differences remain:
-
-- Foreign keys reject a service row whose vehicle, actor, or technician does not exist. MongoDB tests can still insert those dangling ids.
-- Expired sessions stay in the table until a later deletion command. PostgreSQL has no `expireAfterSeconds` equivalent.
-- MongoDB rollback probes that use `collMod` validators have no SQL equivalent. PostgreSQL rollback is covered by the transaction tests instead.
-- The PostgreSQL browser journey does not yet cover timeline notes, assignment removal, search filters, archive and restore, service-record page 2, the mobile viewport, or the post-completion due alert. Those checks passed on the MongoDB journey.
-- The MongoDB API tests read collections directly, so they cannot run unchanged against PostgreSQL.
-
-The public demo configuration was not changed.
+The PostgreSQL browser journey now covers notes, unassignment, search filters, page two, archive and restore, the mobile viewport, and the next due alert. Foreign keys still reject dangling ids. Expired sessions are not deleted. MongoDB `collMod` rollback probes have no SQL equivalent. The MongoDB API tests still read collections directly. The public demo configuration was not changed.
 
 ## Local verification
 

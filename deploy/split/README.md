@@ -1,6 +1,6 @@
 # Split hosting
 
-This is a parallel deployment. It does not replace the live demo at `https://undergod.taile60cea.ts.net:8443`, the `fleet-fm031` containers, or their data. Do not enable Funnel, install the systemd unit, or create Atlas resources until Codex confirms the cutover.
+This is a parallel deployment. It does not replace the live demo at `https://undergod.taile60cea.ts.net:8443`, the `fleet-fm031` containers, or their data. Do not enable Funnel, install the systemd unit, or point the live process at PostgreSQL. Atlas provisioning remains rejected.
 
 ## Vercel
 
@@ -25,26 +25,20 @@ Install Node 24.23.0 under `/opt/fleet-split/.node`. Do not replace the VM's exi
 
 When Codex enables ingress, proxy only `127.0.0.1:3011` with `sudo tailscale funnel --bg --https=10000 http://127.0.0.1:3011`. Do not change the 8443 route.
 
-## Atlas
+## PostgreSQL
 
-Superseded by [docs/postgresql-parity.md](../../docs/postgresql-parity.md). Do not create an Atlas cluster or ask for Atlas credentials. The notes below are the rejected plan.
+This staging layout is not installed. No Vercel project is connected, and no hosted PostgreSQL account has been chosen. Those choices remain pending. Use a native PostgreSQL service on the VM, on its own loopback port. Do not use Docker, and do not copy the live demo database.
 
-Create a new `fleet_demo` database. Do not copy the live demo database. Use two principals:
+Create a fresh database named `fleet_demo` or `fleet_demo_<suffix>`. A migration principal runs these commands before the service starts. They do not run at startup and do not print the URI or passwords:
 
-- The migration principal can create collections and indexes, run `npm run db:migrate -w @fleet/api`, and run `npm run db:seed-demo -w @fleet/api` once with new synthetic passwords. It is not the systemd identity.
-- The runtime principal is the only user in `/opt/fleet-split/secrets/api.env`. Its only role is the Atlas custom role `fleetRuntime`, with no inherited roles. Do not run `db:provision-role` against Atlas. Atlas rolls back `createRole` and `updateRole`.
+```sh
+npm run db:migrate:pg -w @fleet/api
+npm run db:provision-role:pg -w @fleet/api
+npm run db:seed-demo:pg -w @fleet/api
+```
 
-Map the grants in `apps/api/src/db/runtime-role.ts` to these Atlas actions on that database only:
+The systemd identity is the login role `fleet_app`. It inherits `fleet_runtime` and is not a superuser. Put only that role's URL in `/opt/fleet-split/secrets/api.env`, with `FLEET_STORE=postgresql` and `APP_ORIGIN` set to the exact public origin. Do not set `FLEET_STORE` on the live 8443 process.
 
-| Collection | Atlas actions |
-| --- | --- |
-| `users` | `FIND` |
-| `sessions` | `FIND`, `INSERT`, `REMOVE` |
-| `vehicles` | `FIND`, `INSERT`, `UPDATE` |
-| `odometerReadings` | `FIND`, `INSERT` |
-| `serviceEvents` | `FIND`, `INSERT` |
-| `serviceRecords` | `FIND`, `INSERT`, `UPDATE` |
-| `assignments` | `FIND`, `INSERT`, `REMOVE` |
-| `alertDismissals` | `FIND`, `INSERT` |
+`npm run build` runs `prisma generate` and then compiles. `@prisma/client`, `@prisma/adapter-pg`, and `pg` are runtime dependencies. The Prisma CLI stays a development dependency, so `npm ci --omit=dev` cannot generate the client. Staging uses a full `npm ci` and `npm run build`, then the unit starts `apps/api/dist/server.js`. The listener stays on `127.0.0.1:3011`. If Codex later enables ingress, proxy that port on Funnel port 10000. Do not change the 8443 route.
 
-Allow only the VM's current public address, `84.235.252.145/32`, and recheck it from the VM before saving the rule. Do not add `0.0.0.0/0`.
+Rollback is unsetting `FLEET_STORE` and restoring `MONGODB_URI` and `MONGODB_DATABASE`. Do not drop the live MongoDB service, its Funnel route, or its data.

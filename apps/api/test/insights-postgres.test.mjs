@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { test } from 'node:test';
 import { argon2id, hash } from 'argon2';
+import pg from 'pg';
 import postgres from 'postgres';
 import { createApp } from '../src/app.ts';
 import { createPostgresAccounts } from '../src/auth/postgres.ts';
 import { createAuthRuntime } from '../src/auth/runtime.ts';
+import { createRehearsalDatabase, migrateRehearsal } from '../src/db/postgres-rehearse.ts';
 import { closeHttp, listen } from '../src/http.ts';
 import { createPostgresInsights } from '../src/insights/postgres.ts';
 
@@ -34,14 +36,22 @@ test('PostgreSQL search, export, alerts, and dashboard stay off the MongoDB path
   const archivedId = randomBytes(12).toString('hex');
   const password = 'Synthetic PostgreSQL insight password';
   const passwordHash = await hash(password, { type: argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 });
-  const sql = postgres(process.env.DATABASE_URL, { max: 1 });
-  const accounts = createPostgresAccounts(process.env.DATABASE_URL);
-  const insights = createPostgresInsights(process.env.DATABASE_URL);
-  const runtime = createAuthRuntime({
+  const isolated = await createRehearsalDatabase(process.env.DATABASE_URL);
+  let sql;
+  let accounts;
+  let insights;
+  let listener;
+  let runtime;
+  try {
+  await migrateRehearsal(isolated.databaseUrl);
+  sql = postgres(isolated.databaseUrl, { max: 1 });
+  accounts = createPostgresAccounts(isolated.databaseUrl);
+  insights = createPostgresInsights(isolated.databaseUrl);
+  runtime = createAuthRuntime({
     APP_ORIGIN: origin, MONGODB_URI: 'mongodb://127.0.0.1:1', MONGODB_DATABASE: 'fleet_test', DATABASE_URL: process.env.DATABASE_URL,
   });
   const db = new Proxy({}, { get() { throw new Error('MongoDB insight access'); } });
-  const listener = await listen(createApp(undefined, {
+  listener = await listen(createApp(undefined, {
     db, origin, secure: false, accounts, insights, overdue: { graceDays: 7, now: () => now },
   }), '127.0.0.1', 0);
   const csrf = { 'X-Fleet-Request': '1', Origin: origin };
@@ -49,8 +59,6 @@ test('PostgreSQL search, export, alerts, and dashboard stay off the MongoDB path
     method, headers: { ...(cookie ? { Cookie: cookie } : {}), ...(data ? { 'Content-Type': 'application/json' } : {}), ...headers },
     body: data ? JSON.stringify(data) : undefined,
   });
-  const ids = [activeId, otherId, archivedId];
-  const users = [managerId, technicianId, idleId];
   const overdueId = randomBytes(12).toString('hex');
   const boundaryId = randomBytes(12).toString('hex');
   const plainDueId = randomBytes(12).toString('hex');
@@ -67,7 +75,6 @@ test('PostgreSQL search, export, alerts, and dashboard stay off the MongoDB path
   const bookedId = randomBytes(12).toString('hex');
   const formulaId = randomBytes(12).toString('hex');
   const records = [overdueId, boundaryId, plainDueId, serviceId, archivedDueId, literalId, wildId, scheduledId, unscheduledId, earlyId, weekId, currentId, futureId, bookedId, formulaId];
-  try {
     assert.equal(runtime?.deps.insights, undefined);
     await sql`insert into users (id, email_normalized, password_hash, role) values
       (${managerId}, ${`pg-read-${managerId}@example.test`}, ${passwordHash}, ${'manager'}),
@@ -165,20 +172,19 @@ test('PostgreSQL search, export, alerts, and dashboard stay off the MongoDB path
     assert.deepEqual(page.byTechnician.items, [{ id: idleId, email: `pg-read-${idleId}@example.test`, count: 0 }]);
   } finally {
     try {
-      await closeHttp(listener.server);
-      await sql`update vehicles set baseline_service_record_id = null where id in ${sql(ids)}`;
-      await sql`delete from "alertDismissals" where id in ${sql(records)}`;
-      await sql`delete from "serviceEvents" where service_record_id in ${sql(records)}`;
-      await sql`delete from assignments where service_record_id in ${sql(records)}`;
-      await sql`delete from "serviceRecords" where id in ${sql(records)}`;
-      await sql`delete from vehicles where id in ${sql(ids)}`;
-      await sql`delete from sessions where user_id in ${sql(users)}`;
-      await sql`delete from users where id in ${sql(users)}`;
+      if (listener) await closeHttp(listener.server);
     } finally {
-      await sql.end();
-      await accounts.close();
-      await insights.close();
+      await sql?.end();
+      await accounts?.close();
+      await insights?.close();
       await runtime?.close();
+      const admin = new pg.Client({ connectionString: process.env.DATABASE_URL });
+      await admin.connect();
+      try {
+        await admin.query(`DROP DATABASE IF EXISTS ${pg.escapeIdentifier(isolated.name)} WITH (FORCE)`);
+      } finally {
+        await admin.end();
+      }
     }
   }
 });

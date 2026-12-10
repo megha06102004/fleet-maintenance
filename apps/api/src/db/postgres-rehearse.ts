@@ -2,7 +2,6 @@ import { randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import pg from 'pg';
 import { pathToFileURL } from 'node:url';
-import { ensurePostgresRuntimeRole } from './postgres-provision.ts';
 import { seedPostgresDemo } from './postgres-seed.ts';
 
 export const rehearsalDatabasePattern = /^fleet_demo_[a-f0-9]{32}$/;
@@ -80,23 +79,78 @@ export async function migrateRehearsal(databaseUrl: string) {
   return output.replace(/postgres(?:ql)?:\/\/\S+/gi, 'postgresql://redacted');
 }
 
-export async function rehearse(adminUrl: string, input: { managerPassword: string; technicianPassword: string; asOf: Date }) {
-  const created = await createRehearsalDatabase(adminUrl);
-  const role = `fleet_app_${randomBytes(4).toString('hex')}`;
-  const rolePassword = randomBytes(24).toString('hex');
+export class RehearsalRoleCollision extends Error {
+  constructor() {
+    super('Rehearsal role already exists. The existing role was not changed.');
+    this.name = 'RehearsalRoleCollision';
+  }
+}
+
+async function dropRehearsalDatabase(adminUrl: string, name: string) {
+  assertRehearsalAdmin(adminUrl);
+  if (!rehearsalDatabasePattern.test(name)) throw new Error('Refusing to drop a database outside the rehearsal name.');
+  await adminQuery(adminUrl, `DROP DATABASE IF EXISTS ${quoteIdent(name)} WITH (FORCE)`);
+}
+
+export async function createRehearsalRole(databaseUrl: string, role: string, password: string) {
+  assertRehearsalAdmin(databaseUrl);
   if (!rehearsalRolePattern.test(role)) throw new Error('Rehearsal role name is invalid.');
-  await migrateRehearsal(created.databaseUrl);
-  await migrateRehearsal(created.databaseUrl);
-  await ensurePostgresRuntimeRole(created.databaseUrl, rolePassword, role);
-  const seeded = await seedPostgresDemo(created.databaseUrl, input);
-  return {
-    name: created.name,
-    role,
-    databaseUrl: created.databaseUrl,
-    runtimeUrl: withRole(created.databaseUrl, role, rolePassword),
-    seeded,
-    rollback: rollbackPlan(),
-  };
+  if (password.trim().length < 16 || password.length > 256) throw new Error('Runtime password is invalid.');
+  const client = new pg.Client({ connectionString: databaseUrl });
+  await client.connect();
+  try {
+    await client.query('BEGIN');
+    const existing = await client.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [role]);
+    if ((existing.rowCount ?? 0) > 0) {
+      await client.query('ROLLBACK');
+      throw new RehearsalRoleCollision();
+    }
+    const name = quoteIdent(role);
+    await client.query(`CREATE ROLE ${name} LOGIN PASSWORD ${client.escapeLiteral(password)} NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT`);
+    await client.query(`GRANT fleet_runtime TO ${name}`);
+    const database = await client.query<{ name: string }>('SELECT current_database() AS name');
+    const current = database.rows[0]?.name;
+    if (!current || current.includes('\0')) throw new Error('PostgreSQL database name is invalid.');
+    await client.query(`GRANT CONNECT ON DATABASE ${quoteIdent(current)} TO ${name}`);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    if (error instanceof RehearsalRoleCollision) throw error;
+    const code = typeof error === 'object' && error && 'code' in error ? String(error.code) : '';
+    if (code === '42710') throw new RehearsalRoleCollision();
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+export async function rehearse(adminUrl: string, input: { managerPassword: string; technicianPassword: string; asOf: Date }, role = `fleet_app_${randomBytes(4).toString('hex')}`) {
+  const created = await createRehearsalDatabase(adminUrl);
+  const rolePassword = randomBytes(24).toString('hex');
+  if (!rehearsalRolePattern.test(role)) {
+    await dropRehearsalDatabase(adminUrl, created.name).catch(() => undefined);
+    throw new Error('Rehearsal role name is invalid.');
+  }
+  let ownedRole: string | undefined;
+  try {
+    await migrateRehearsal(created.databaseUrl);
+    await migrateRehearsal(created.databaseUrl);
+    await createRehearsalRole(created.databaseUrl, role, rolePassword);
+    ownedRole = role;
+    const seeded = await seedPostgresDemo(created.databaseUrl, input);
+    return {
+      name: created.name,
+      role,
+      databaseUrl: created.databaseUrl,
+      runtimeUrl: withRole(created.databaseUrl, role, rolePassword),
+      seeded,
+      rollback: rollbackPlan(),
+    };
+  } catch (error) {
+    await dropRehearsalDatabase(adminUrl, created.name).catch(() => undefined);
+    if (ownedRole) await dropRehearsal(adminUrl, created.name, ownedRole).catch(() => undefined);
+    throw error;
+  }
 }
 
 export async function dropRehearsal(adminUrl: string, name: string, role: string) {

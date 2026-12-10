@@ -1,6 +1,6 @@
 # Submission
 
-The live application was verified on 2026-12-10.
+The live application was verified on 2026-12-10. A later check of the same URL still returned ready. The reviewer stack remains this MongoDB deployment. PostgreSQL staging is documented and not installed.
 
 ## Links
 

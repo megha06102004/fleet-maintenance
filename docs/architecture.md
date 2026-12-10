@@ -30,7 +30,7 @@ From the repository root, use `nvm install` if the pinned runtime is absent, the
 | `npm run lint` | Run ESLint flat-config checks on application source, Vite config, scripts, and MongoDB integration tests. Warnings fail the check. |
 | `npm run dev` | Start Vite on `http://127.0.0.1:5173` and Express on loopback port `3000`; override with `WEB_PORT` and `PORT`. |
 | `npm run typecheck` | Check both TypeScript workspaces. |
-| `npm run build` | Compile Express and bundle the React app. |
+| `npm run build` | Generate the Prisma client, compile Express, and bundle the React app. |
 | `npm start` | Serve the completed build on `http://127.0.0.1:3000`; override `HOST` and `PORT`. |
 | `npm run smoke` | Build and verify the HTML/module entry, OpenAPI health examples and media types, HTTP 200/400/404, and HEAD through the Vite proxy and Express production origin. No database or browser dependency. |
 | `npm run db:provision-role --workspace @fleet/api` | Idempotently create or replace the `fleetRuntime` role on a self-managed `MONGODB_DATABASE`. A deployment admin runs this; application startup does not. Do not point it at Atlas. |

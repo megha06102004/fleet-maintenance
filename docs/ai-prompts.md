@@ -773,3 +773,43 @@ Search, CSV export, overdue alerts, dismissal, and dashboard reads go through an
 ### Hermes implementation
 
 `npm run db:rehearse:pg --workspace @fleet/api` creates only a loopback `fleet_demo_<32 hex>` database, applies the Prisma migrations twice, creates `fleet_app_<suffix>` with the `fleet_runtime` grants, and seeds synthetic identities. It prints the rollback steps and does not print the URI or passwords. `--drop` removes only that database and role. Unsetting `FLEET_STORE` leaves `createAuthRuntime` on the MongoDB path; a present `DATABASE_URL` does not select PostgreSQL. The PostgreSQL auth, vehicle, service, insight, startup, and browser checks passed. A disposable MongoDB 8.0.38 replica set passed 57 API checks, and the browser journey passed with the restricted runtime role. The gaps are dangling ids, session deletion, validator-style rollback probes, and the browser checks for notes, archive and restore, search filters, page 2, and the mobile viewport. `npm run lint` and `npm run typecheck` passed. Graphify 0.9.54 refreshed the local AST graph to 1,233 nodes, 2,366 edges, and 87 communities. The two SQL migrations were not parsed because `tree_sitter_sql` is not installed. Production configuration and the public demo were not changed.
+
+### Release parity prompt
+
+> Close the documented PostgreSQL browser parity gaps and prepare the release docs. Cover notes, unassignment, search filters, page two, archive and restore, mobile, and the next due alert on the native fixture. Refresh the AI prompt log, architecture, schema, decisions, plan, and Oracle/Vercel runbook. Review SUBMISSION.md against the live release. Commit locally and keep the current demo running. Use /home/radical/.local/state/fleet-maintenance/postgresql-release-parity-context.md.
+
+### Hermes implementation
+
+The PostgreSQL browser journey now covers notes, unassignment, search filters, page two, archive and restore, the mobile viewport, and the next due alert. The insight fixture uses its own database so a concurrent writer cannot change the technician total. `@prisma/client`, `@prisma/adapter-pg`, and `pg` are runtime dependencies. `npm run build` runs `prisma generate` before compiling. `npm ci --omit=dev` installed those packages but did not generate the client, so the import failed. Staging still uses a full install and build. The live URL returned ready. No Vercel project or hosted PostgreSQL account is connected. `npm run lint` and `npm run typecheck` passed. Graphify 0.9.54 refreshed the local AST graph to 1,246 nodes, 2,393 edges, and 92 communities. The two SQL migrations were not parsed because `tree_sitter_sql` is not installed. The public demo was not changed.
+
+### Cleanup prompt
+
+> Fix partial rehearsal cleanup in the same release preparation increment. If migration, role provisioning, or seeding fails before rehearse returns, clean up only the database and role created by that invocation. Verify cleanup with a failing seed and preserve unrelated fixture resources. Record the exact prompt and result.
+
+### Hermes implementation
+
+A failed seed now drops only the database and role that invocation created. An unrelated rehearsal-shaped database and role remained. The fixture database remained.
+
+### Isolation prompt
+
+> The clean PostgreSQL test files run together failed insights line 159 with a technician total of 3 instead of 2. Isolate the insights fixture database from concurrent test writers, verify the complete PostgreSQL test batch with default concurrency, and document that result in the exact prompt log.
+
+### Hermes implementation
+
+The insight test creates and drops its own database. The technician total is no longer read from the shared fixture. The PostgreSQL files passed together at the default test concurrency: 13 passed, 0 failed.
+
+### Role prompt
+
+> The rehearsal's generated role name must use create-only provisioning. The regular provisioning helper alters an existing role and the draft cleanup could drop it on a collision. Create and grant within one SQL transaction, track role ownership only after success, and preserve an existing role on collision. Record the exact prompt and verification.
+
+### Hermes implementation
+
+The rehearsal creates its role and grants in one transaction. Ownership is recorded only after commit. A colliding name left the existing role's password and grants unchanged, and the cleanup dropped only the new database.
+
+### Lint prompt
+
+> My clean snapshot flags unused ids and users in insights-postgres.test.mjs and browser globals in postgres-startup.test.mjs. Use the existing MongoDB browser test's lint-safe viewport pattern. Remove the prompt log's extra EOF blank line and rerun the final checks.
+
+### Independent verification
+
+The first clean checkout run exposed a shared dashboard fixture, and the insight test passed when run serially. The review of the follow-up patch also found unused test variables and browser globals. After Hermes fixed both issues, I ran a locked install, lint, build, and all 13 PostgreSQL tests at default concurrency. All passed, including the browser journey, failed-seed cleanup, role collision, and built server startup. The tested code and lockfile matched the committed version. The reviewer URL returned HTTP 200.

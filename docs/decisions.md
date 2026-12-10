@@ -243,3 +243,9 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** Add `db:rehearse:pg` for a fresh `fleet_demo_<32 hex>` database, two migration passes, a `fleet_app_<suffix>` login role, and a synthetic seed. Rollback is unsetting `FLEET_STORE` and restoring the MongoDB settings. `--drop` removes only the rehearsal database and role. The public demo configuration stays on MongoDB.
 - **Rejected:** Pointing the rehearsal at the live database, dropping the live MongoDB service, and treating the shorter PostgreSQL browser journey as full parity.
 - **Why:** The disposable rehearsal proved readiness and the role boundary. The PostgreSQL API and browser checks passed. A disposable MongoDB 8.0.38 replica set passed 57 API checks, and its browser journey passed with the restricted role. Timeline notes, archive and restore, search filters, page 2, and the mobile viewport are still proven only on MongoDB.
+
+## Decision 41 — Close browser parity without switching the live demo
+
+- **Chose:** Extend the PostgreSQL browser journey to notes, unassignment, search filters, page two, archive and restore, the mobile viewport, and the next due alert. Give the insight fixture its own database. Create a rehearsal role in one transaction, and drop that role only after the create commits. Keep the public demo on MongoDB.
+- **Rejected:** Altering an existing role when the generated name collides, sharing the insight fixture with concurrent writers, and installing the Oracle or Vercel staging layout.
+- **Why:** The browser journey passed those checks on a disposable database. A colliding role kept its password and grants. A failed seed removed only its own database and role. The live URL still returned ready. No Vercel project or hosted PostgreSQL account is connected.

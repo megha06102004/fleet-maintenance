@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -7,11 +7,13 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import pg from 'pg';
+import { ObjectId } from 'mongodb';
 import { chromium, expect } from 'playwright/test';
 import { createApp } from '../src/app.ts';
 import { createAuthRuntime } from '../src/auth/runtime.ts';
 import { ensurePostgresRuntimeRole } from '../src/db/postgres-provision.ts';
 import { createPostgresRuntime } from '../src/db/postgres-runtime.ts';
+import { dropRehearsal, rehearse } from '../src/db/postgres-rehearse.ts';
 import { seedPostgresDemo } from '../src/db/postgres-seed.ts';
 import { demoManagerEmail, demoTechnicianEmail, isDemoDatabase, SeedRefusal } from '../src/db/seed-demo.ts';
 import { closeHttp, listen } from '../src/http.ts';
@@ -20,6 +22,7 @@ const exec = promisify(execFile);
 const apiRoot = new URL('../', import.meta.url);
 const webRoot = new URL('../../web/dist/', import.meta.url);
 const clock = { at: new Date('2026-06-17T12:00:00.000Z') };
+const dayMs = 24 * 60 * 60 * 1000;
 
 function redact(text) {
   return String(text).replace(/postgres(?:ql)?:\/\/\S+/gi, 'postgresql://redacted');
@@ -180,6 +183,11 @@ test('PostgreSQL browser journey covers the fleet goals', { timeout: 180000, ski
     await inspection.getByLabel('Description').fill('Assigned inspection updated');
     await inspection.getByRole('button', { name: 'Save description' }).click();
     await expect(technicianPage.getByRole('heading', { name: 'Assigned inspection updated' })).toBeVisible();
+    const updatedInspection = technicianPage.getByRole('region', { name: 'Assigned inspection updated' });
+    await updatedInspection.getByLabel('Note').fill('Checked the latch.');
+    await updatedInspection.getByRole('button', { name: 'Add note' }).click();
+    await expect(updatedInspection.getByText('Checked the latch.')).toBeVisible();
+    await expect(updatedInspection.getByRole('button', { name: /edit note|delete note/i })).toHaveCount(0);
     await managerPage.getByRole('navigation', { name: 'Fleet navigation' }).getByRole('link', { name: 'Alerts', exact: false }).click();
     await managerPage.getByRole('button', { name: 'Dismiss alert for DEMO 1' }).click();
     await expect(managerPage.getByRole('status', { name: '0 overdue alerts' })).toBeVisible();
@@ -210,6 +218,62 @@ test('PostgreSQL browser journey covers the fleet goals', { timeout: 180000, ski
     await createVehicle.getByRole('button', { name: 'Create vehicle' }).click();
     const createdVehicle = managerPage.getByRole('region', { name: 'E2E 9', exact: true });
     await expect(createdVehicle.getByText('Ford Transit')).toBeVisible();
+    await createdVehicle.getByLabel('Model').fill('Custom');
+    await createdVehicle.getByRole('button', { name: 'Save changes' }).click();
+    await expect(createdVehicle.getByText('Ford Custom')).toBeVisible();
+    await managerPage.getByRole('navigation', { name: 'Fleet navigation' }).getByRole('link', { name: 'Service records', exact: false }).click();
+    await managerPage.getByRole('button', { name: 'Create service record' }).click();
+    const createRecord = managerPage.getByRole('region', { name: 'Create a service record' });
+    await createRecord.getByLabel('Vehicle', { exact: true }).selectOption({ label: 'E2E 9' });
+    await createRecord.getByLabel('Description', { exact: true }).fill('Retained cabin history');
+    await createRecord.getByRole('button', { name: 'Create service record' }).click();
+    const cabin = managerPage.getByRole('region', { name: 'Retained cabin history', exact: true });
+    const assignments = cabin.getByRole('region', { name: 'Assignments' });
+    await assignments.getByLabel('Assign technician').selectOption({ label: demoTechnicianEmail });
+    await assignments.getByRole('button', { name: 'Assign technician' }).click();
+    await expect(assignments.getByRole('listitem').filter({ hasText: demoTechnicianEmail })).toBeVisible();
+    await assignments.getByRole('button', { name: 'Remove' }).click();
+    await expect(assignments.getByText('No technicians assigned.')).toBeVisible();
+    await technicianPage.goto(`${base}/#/my-service-records`);
+    await expect(technicianPage.getByRole('link', { name: 'Retained cabin history' })).toHaveCount(0);
+    await assignments.getByLabel('Assign technician').selectOption({ label: demoTechnicianEmail });
+    await assignments.getByRole('button', { name: 'Assign technician' }).click();
+    await technicianPage.reload();
+    await expect(technicianPage.getByRole('link', { name: 'Retained cabin history' })).toBeVisible();
+    const listCalls = [];
+    managerPage.on('request', (request) => {
+      const path = new URL(request.url());
+      if (path.pathname === '/api/v1/service-records') listCalls.push(path.search);
+    });
+    await managerPage.getByRole('navigation', { name: 'Fleet navigation' }).getByRole('link', { name: 'Service records', exact: false }).click();
+    const filters = managerPage.getByRole('form', { name: 'Service record filters' });
+    await filters.getByLabel('Search').fill('Retained cabin');
+    await filters.getByLabel('Status').selectOption('completed');
+    await filters.getByLabel('Sort').selectOption('status');
+    await filters.getByLabel('Direction').selectOption('asc');
+    await filters.getByRole('button', { name: 'Apply filters' }).click();
+    await expect(managerPage.getByText('No service records match these filters.')).toBeVisible();
+    expect(listCalls.some((search) => search.includes('status=completed') && search.includes('sort=status') && search.includes('direction=asc') && search.includes('page=1'))).toBe(true);
+    await filters.getByLabel('Status').selectOption('');
+    await filters.getByLabel('Search').fill('Retained cabin history');
+    await filters.getByRole('button', { name: 'Apply filters' }).click();
+    await expect(managerPage.getByRole('link', { name: 'Retained cabin history' })).toBeVisible();
+    await managerPage.getByRole('navigation', { name: 'Fleet navigation' }).getByRole('link', { name: 'Vehicles', exact: false }).click();
+    await managerPage.getByRole('link', { name: 'E2E 9' }).click();
+    const vehicleDetail = managerPage.getByRole('region', { name: 'E2E 9', exact: true });
+    const history = managerPage.getByRole('region', { name: 'Service history' });
+    await expect(history.getByText('Retained cabin history')).toBeVisible();
+    await vehicleDetail.getByRole('button', { name: 'Archive vehicle' }).click();
+    await vehicleDetail.getByRole('button', { name: 'Confirm archive' }).click();
+    await expect(vehicleDetail.getByRole('button', { name: 'Restore vehicle' })).toBeVisible();
+    await managerPage.getByRole('link', { name: 'Back to vehicles' }).click();
+    await expect(managerPage.getByRole('link', { name: 'E2E 9' })).toHaveCount(0);
+    await managerPage.getByLabel('Include archived vehicles').check();
+    await managerPage.getByRole('link', { name: 'E2E 9' }).click();
+    await expect(history.getByText('Retained cabin history')).toBeVisible();
+    await vehicleDetail.getByRole('button', { name: 'Restore vehicle' }).click();
+    await expect(vehicleDetail.getByRole('button', { name: 'Archive vehicle' })).toBeVisible();
+    await managerPage.getByRole('link', { name: 'Back to vehicles' }).click();
     await managerPage.getByRole('navigation', { name: 'Fleet navigation' }).getByRole('link', { name: 'Vehicles', exact: false }).click();
     const importForm = managerPage.getByRole('region', { name: 'Import odometer CSV' });
     await importForm.getByLabel('CSV file').setInputFiles({
@@ -226,6 +290,35 @@ test('PostgreSQL browser journey covers the fleet goals', { timeout: 180000, ski
     const csv = await readFile(await download.path(), 'utf8');
     assert.match(csv, /^serviceRecordId,vehicleId,registration,description,status,createdAt,updatedAt,scheduledAt,completedAt,dueAt\r\n/);
     assert.match(csv, /DEMO 1/);
+    const demo = new pg.Client({ connectionString: demoUrl });
+    await demo.connect();
+    try {
+      const vehicle = await demo.query(`SELECT id FROM vehicles WHERE registration_normalized = 'DEMO 1'`);
+      clock.at = new Date(clock.at.getTime() + 40 * dayMs);
+      assert.equal(await runtime.deps.work.reconcileDue(ObjectId.createFromHexString(vehicle.rows[0].id), clock.at), true);
+      const paged = await demo.query(`SELECT id FROM vehicles WHERE registration_normalized = 'DEMO 2'`);
+      for (let index = 0; index < 20; index += 1) {
+        await demo.query('INSERT INTO "serviceRecords" (id, vehicle_id, description, status, version, created_at, updated_at) VALUES ($1, $2, $3, \'due\', 1, $4, $4)', [
+          randomBytes(12).toString('hex'), paged.rows[0].id, `Paged record ${index + 1}`, clock.at,
+        ]);
+      }
+    } finally {
+      await demo.end();
+    }
+    await managerPage.getByRole('navigation', { name: 'Fleet navigation' }).getByRole('link', { name: 'Alerts', exact: false }).click();
+    await expect(managerPage.getByRole('button', { name: 'Dismiss alert for DEMO 1' })).toBeVisible();
+    await expect(managerPage.getByRole('status', { name: '1 overdue alert' })).toBeVisible();
+    await managerPage.getByRole('navigation', { name: 'Fleet navigation' }).getByRole('link', { name: 'Service records', exact: false }).click();
+    await expect(managerPage.getByRole('group', { name: 'Service record pages' }).getByRole('button', { name: 'Next' })).toBeEnabled();
+    await managerPage.getByRole('group', { name: 'Service record pages' }).getByRole('button', { name: 'Next' }).click();
+    await expect(managerPage.getByRole('group', { name: 'Service record pages' })).toContainText('Page 2 of');
+    await managerPage.setViewportSize({ width: 360, height: 740 });
+    await managerPage.getByRole('navigation', { name: 'Fleet navigation' }).getByRole('link', { name: 'Dashboard', exact: false }).click();
+    await expect(managerPage.getByRole('heading', { name: 'Completions by UTC week' })).toBeVisible();
+    await expect.poll(() => managerPage.evaluate(() => {
+      const root = globalThis.document.documentElement;
+      return root.scrollWidth <= globalThis.innerWidth;
+    })).toBe(true);
     expect(browserErrors).toEqual([]);
   } catch (error) {
     throw new Error(redact(error instanceof Error ? error.message : 'browser journey failed'), { cause: error });
@@ -237,5 +330,63 @@ test('PostgreSQL browser journey covers the fleet goals', { timeout: 180000, ski
         await adminQuery('DROP ROLE IF EXISTS ' + pg.escapeIdentifier(role)).catch(() => undefined);
       }
     }
+  }
+});
+
+test('built server selects PostgreSQL only when the flag is set', { timeout: 180000, skip: process.env.DATABASE_URL ? false : 'DATABASE_URL is not set' }, async () => {
+  const serverJs = fileURLToPath(new URL('dist/server.js', apiRoot));
+  assert.equal(existsSync(serverJs), true, 'Run npm run build before the production entry check');
+  const source = await readFile(serverJs, 'utf8');
+  assert.match(source, /FLEET_STORE === ['"]postgresql['"]/);
+  assert.match(source, /import\(["']\.\/db\/postgres-runtime\.js["']\)/);
+  loopback(process.env.DATABASE_URL);
+  const created = await rehearse(process.env.DATABASE_URL, {
+    managerPassword: randomBytes(18).toString('hex'),
+    technicianPassword: randomBytes(18).toString('hex'),
+    asOf: new Date('2026-06-17T12:00:00.000Z'),
+  });
+  const port = 35110;
+  const origin = `http://127.0.0.1:${port}`;
+  const children = [];
+  const start = (env) => {
+    const childEnv = { ...process.env, ...env, HOST: '127.0.0.1', PORT: String(port) };
+    delete childEnv.FLEET_STORE;
+    if (env.FLEET_STORE) childEnv.FLEET_STORE = env.FLEET_STORE;
+    const child = spawn(process.execPath, [serverJs], {
+      cwd: fileURLToPath(new URL('../../', apiRoot)),
+      env: childEnv,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let output = '';
+    child.stdout.on('data', (chunk) => { output += chunk.toString(); });
+    child.stderr.on('data', (chunk) => { output += chunk.toString(); });
+    children.push(child);
+    return { child, output: () => output };
+  };
+  const waitReady = async (child) => {
+    for (let attempt = 0; attempt < 50; attempt += 1) {
+      if (child.exitCode !== null) return 0;
+      try {
+        return (await fetch(`${origin}/api/v1/ready`)).status;
+      } catch {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+    }
+    return 0;
+  };
+  try {
+    const selected = start({ FLEET_STORE: 'postgresql', APP_ORIGIN: origin, DATABASE_URL: created.runtimeUrl });
+    assert.equal(await waitReady(selected.child), 200, redact(selected.output()));
+    selected.child.kill('SIGTERM');
+    await new Promise((resolve) => selected.child.once('exit', resolve));
+    const fallback = start({ APP_ORIGIN: origin, DATABASE_URL: created.runtimeUrl });
+    const closed = await new Promise((resolve) => fallback.child.once('exit', resolve));
+    assert.notEqual(closed, 0);
+    assert.equal(fallback.output().includes('Listening at'), false);
+  } finally {
+    for (const child of children) {
+      if (child.exitCode === null) child.kill('SIGTERM');
+    }
+    await dropRehearsal(process.env.DATABASE_URL, created.name, created.role);
   }
 });
