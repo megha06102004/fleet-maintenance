@@ -201,3 +201,9 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** Add a PostgreSQL baseline the maintainer can read and change, and leave the API on MongoDB. Public ids stay 24 lowercase hex characters. Timestamps stay UTC. Integers stay inside the JSON safe range. One vehicle keeps one active preventive record. `fleet_runtime` gets the same table privileges as `fleetRuntime`, and timeline and mileage tables accept select and insert only.
 - **Rejected:** Switching the public demo in this increment, editing the applied baseline after deploy, and wiring Prisma into Express before the adapter increments exist.
 - **Why:** The maintainer knows SQL better than MongoDB. The live deployment stays until that replacement is independently verified. Prisma Migrate applied both foundation migrations to a disposable loopback database, and a repeat found nothing pending.
+
+## Decision 34 — Add PostgreSQL auth without selecting it
+
+- **Chose:** Keep login, session lookup, and logout on one account store. The MongoDB store remains the default. A PostgreSQL store is used only when a caller passes it. Session writes use UTC so the stored instant matches the JavaScript clock.
+- **Rejected:** Reading `DATABASE_URL` inside `createAuthRuntime`, and replacing vehicle, service, alert, or dashboard access in the same change.
+- **Why:** The public demo must keep using MongoDB. The fixture test proved both roles, cookie attributes, CSRF rejection, revocation of one session, and expiry without deleting the row. A user with an open session cannot be deleted, which is stricter than MongoDB and already planned.

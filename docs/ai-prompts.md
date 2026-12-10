@@ -711,3 +711,11 @@ The maintainer knows SQL better than MongoDB and needs to maintain the schema di
 ### Hermes implementation
 
 The first baseline commit left the stored email length, label text, due-write fence, preventive cycle length, and event technician reference short of the OpenAPI and MongoDB invariants. A second migration adds those checks and the technician foreign key. `@prisma/adapter-pg` 7.10.1 and `pg` 8.23.1 are pinned and not imported. `prisma validate` passed. `prisma migrate deploy` applied `20261210184500_foundation_checks`, and the repeat reported no pending migrations. Both migration names are recorded as finished. The runtime role still has no update or delete grant on timeline or mileage tables. The public demo was not changed, and the fixture URI was not written to Git. Graphify 0.9.54 refreshed the local AST graph to 1,039 nodes, 1,934 edges, and 76 communities. The SQL migrations were not parsed because the SQL grammar package is not installed.
+
+### Auth prompt
+
+> Implement the PostgreSQL/Prisma auth slice from /home/radical/.local/state/fleet-maintenance/postgresql-prisma-context.md: add Prisma-backed user and session access while preserving the 24-hex IDs, cookies, CSRF checks, revocation, and existing API responses. Keep other features and the live MongoDB demo unchanged, verify auth against the PostgreSQL fixture, update the prompt log, and commit locally.
+
+### Hermes implementation
+
+Login, session lookup, and logout go through an account store. The MongoDB implementation is the default, and `createAuthRuntime` does not read a PostgreSQL URL. The Prisma store is used only when a caller passes it. It keeps 24-hex ids, the same cookie, CSRF header, and problem responses. The first write stored the session expiry 5.5 hours early because the host time zone was applied to a naive timestamp. The pool now sets `TimeZone=UTC`. The fixture test then signed in both roles, rejected a forged origin, revoked one of two sessions, left an expired session stored, and could not delete a user who still had a session. No fixture rows remained. Typecheck and the auth lint passed. Graphify 0.9.54 refreshed the local AST graph to 1,059 nodes, 1,974 edges, and 79 communities. The public demo was not changed.

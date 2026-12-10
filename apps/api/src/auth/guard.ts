@@ -1,6 +1,6 @@
 import { ObjectId } from 'mongodb';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
-import { resolveSessionPrincipal } from './principal.ts';
+import { mongoAccounts } from './accounts.ts';
 import type { Principal } from './principal.ts';
 import { problem } from './problem.ts';
 import type { AuthDependencies } from './runtime.ts';
@@ -12,7 +12,7 @@ export function withPrincipal(deps: AuthDependencies | undefined, handle: Princi
     response.set('Cache-Control', 'no-store');
     if (!deps) return problem(response, 'AUTH_UNAVAILABLE');
     try {
-      const principal = await resolveSessionPrincipal(deps.db, request.get('Cookie'));
+      const principal = await (deps.accounts ?? mongoAccounts(deps.db)).resolvePrincipal(request.get('Cookie'));
       if (!principal) return problem(response, 'INVALID_SESSION');
       response.locals.principal = principal;
       await handle(principal, request, response, next);

@@ -3,12 +3,14 @@ import type { Db } from 'mongodb';
 import { isDatabaseName } from '../db/target.ts';
 import { configuredOverduePolicy } from '../alerts/policy.ts';
 import type { OverduePolicy } from '../alerts/policy.ts';
+import type { AccountStore } from './accounts.ts';
 
 export interface AuthDependencies {
   db: Db;
   origin: string;
   secure: boolean;
   overdue?: OverduePolicy;
+  accounts?: AccountStore;
 }
 
 export function createAuthRuntime(env = process.env) {

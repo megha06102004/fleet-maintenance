@@ -3,11 +3,11 @@ import express from 'express';
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import { z } from 'zod';
 import { jsonInputError, parseJson, requireJson } from '../http-json.ts';
+import { mongoAccounts } from './accounts.ts';
 import { requireSameOrigin } from './csrf.ts';
 import { withPrincipal } from './guard.ts';
 import { verifyPassword } from './password.ts';
-import { digestSessionToken, hashSessionCookie, principalFromUser, publicIdentity, sessionCookieName } from './principal.ts';
-import type { Session } from './principal.ts';
+import { digestSessionToken, hashSessionCookie, publicIdentity, sessionCookieName } from './principal.ts';
 import { problem } from './problem.ts';
 import type { AuthDependencies } from './runtime.ts';
 
@@ -39,30 +39,26 @@ export function createAuthRouter(deps?: AuthDependencies) {
   }
 
   const { db, origin, secure } = deps;
-  const users = db.collection<{ emailNormalized: string; role: unknown; passwordHash: unknown }>('users');
-  const sessions = db.collection<Session>('sessions');
+  const accounts = deps.accounts ?? mongoAccounts(db);
   const cookie = { httpOnly: true, sameSite: 'lax', path: '/', secure } as const;
   const csrf = requireSameOrigin(origin);
   router.post('/login', noStore, csrf, requireJson, parseJson, async (request, response) => {
     const parsed = loginBody.safeParse(request.body);
     if (!parsed.success) return problem(response, 'INVALID_INPUT');
     const { email, password } = parsed.data;
-    const user = await users.findOne({ emailNormalized: email });
-    const principal = principalFromUser(user);
-    const verified = await verifyPassword(principal ? user?.passwordHash : undefined, password);
+    const account = await accounts.findLoginUser(email);
+    const verified = await verifyPassword(account?.passwordHash, password);
     if (verified === 'busy') return problem(response, 'AUTH_UNAVAILABLE');
-    if (!verified || !principal) return problem(response, 'INVALID_CREDENTIALS');
+    if (!verified || !account) return problem(response, 'INVALID_CREDENTIALS');
 
     const token = randomBytes(32).toString('hex');
-    await sessions.insertOne({ tokenHash: digestSessionToken(token), userId: principal.id, expiresAt: new Date(Date.now() + lifetimeMs) });
-    response.cookie(sessionCookieName, token, { ...cookie, maxAge: lifetimeMs }).json(publicIdentity(principal));
+    await accounts.createSession(account.id, digestSessionToken(token), new Date(Date.now() + lifetimeMs));
+    response.cookie(sessionCookieName, token, { ...cookie, maxAge: lifetimeMs }).json(publicIdentity(account));
   });
 
   router.post('/logout', noStore, csrf, async (request, response) => {
     const tokenHash = hashSessionCookie(request.get('Cookie'));
-    if (tokenHash === undefined) return problem(response, 'INVALID_SESSION');
-    const result = await sessions.deleteOne({ tokenHash, expiresAt: { $gt: new Date() } });
-    if (result.deletedCount !== 1) return problem(response, 'INVALID_SESSION');
+    if (tokenHash === undefined || !await accounts.revokeActiveSession(tokenHash)) return problem(response, 'INVALID_SESSION');
     response.cookie(sessionCookieName, '', { ...cookie, maxAge: 0 }).status(204).end();
   });
 
