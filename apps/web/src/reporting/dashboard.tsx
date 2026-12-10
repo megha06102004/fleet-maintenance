@@ -81,6 +81,17 @@ export function Dashboard({ nav, onExpire }: { nav: number; onExpire: () => void
       </section>
       <section className="report-section" aria-labelledby="status-heading">
         <h2 id="status-heading">Records by status</h2>
+        <div className="bars" aria-hidden="true">
+          {statuses.map(([key, label]) => {
+            const count = data.byStatus[key];
+            const peak = Math.max(...statuses.map(([status]) => data.byStatus[status]));
+            return <div className="bar-row" key={key}>
+              <span>{label}</span>
+              <span className="bar-track"><span className="bar-fill" style={{ width: peak === 0 ? '0%' : `${count / peak * 100}%` }} /></span>
+              <span className="bar-count">{count}</span>
+            </div>;
+          })}
+        </div>
         <table>
           <caption>Service records by status, including archived history</caption>
           <thead><tr><th scope="col">Status</th><th scope="col">Records</th></tr></thead>

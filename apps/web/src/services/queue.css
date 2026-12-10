@@ -16,14 +16,17 @@
 .queue textarea { min-height: 6rem; resize: vertical; }
 .queue-field { min-width: 0; display: grid; gap: var(--space-1); }
 .queue-list, .timeline, .alert-list { display: grid; gap: var(--space-3); padding: 0; margin: var(--space-4) 0; }
-.queue-list li, .timeline li, .alert-list li, .history-list li {
+.queue-list li, .timeline li, .history-list li {
+  display: grid;
+  gap: var(--space-3);
   list-style: none;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: var(--space-4);
-  min-width: 0;
+  background: var(--surface);
+  line-height: 1.5;
 }
-.queue a, .report a, .fleet a { color: var(--ink); text-underline-offset: 0.15em; }
+.queue a, .report a, .fleet a { color: var(--accent); text-underline-offset: 0.15em; }
 .queue-meta, .queue-facts { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: var(--space-2) 0 0; color: var(--muted); font-size: 0.875rem; }
 .queue-facts { margin: 0; }
 .queue-facts dt { font-weight: 560; }

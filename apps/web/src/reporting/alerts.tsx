@@ -102,10 +102,12 @@ export function Alerts({ nav, onExpire, onChanged }: { nav: number; onExpire: ()
       {alerts.data.items.map((alert) => {
         const name = alert.registration || alert.vehicleId;
         return <li key={alert.serviceRecordId}>
-          <p><a href={`#/service-records/${alert.serviceRecordId}`}>{name}</a></p>
-          <p><a href={`#/vehicles/${alert.vehicleId}`}>Vehicle {alert.vehicleId}</a></p>
-          <p>Due <time dateTime={alert.dueAt}>{utcWhen(alert.dueAt)}</time></p>
-          <p>Overdue after <time dateTime={alert.overdueAt}>{utcWhen(alert.overdueAt)}</time></p>
+          <a href={`#/service-records/${alert.serviceRecordId}`}>{name}</a>
+          <a href={`#/vehicles/${alert.vehicleId}`}>Vehicle {alert.vehicleId}</a>
+          <dl className="alert-facts">
+            <div><dt>Due</dt><dd><time dateTime={alert.dueAt}>{utcWhen(alert.dueAt)}</time></dd></div>
+            <div><dt>Overdue after</dt><dd><time dateTime={alert.overdueAt}>{utcWhen(alert.overdueAt)}</time></dd></div>
+          </dl>
           <button type="button" disabled={!!busyId} onClick={() => void dismiss(alert.serviceRecordId)}>
             {busyId === alert.serviceRecordId ? 'Dismissing…' : `Dismiss alert for ${name}`}</button>
         </li>;
