@@ -1,7 +1,7 @@
 @reference "./style.css";
 
-.fleet, .queue, .report { @apply min-w-0; }
-.fleet-section, .queue-section, .report-section { @apply mt-6 grid gap-3; }
+.fleet, .queue, .report { @apply min-w-0 max-w-full; }
+.fleet-section, .queue-section, .report-section { @apply mt-6 grid min-w-0 gap-3; }
 .fleet-actions, .fleet-pager, .archive-filter, .report-pager, .queue-actions, .queue-pager { @apply flex flex-wrap items-center gap-3; }
 .fleet-pager, .queue-list, .timeline, .history-list, .alert-list { @apply my-4; }
 .archive-filter input { @apply h-4 w-4 accent-ink; }
@@ -9,6 +9,7 @@
 .fleet-form label, .queue label { @apply text-sm font-medium; }
 .fleet-wide { @apply col-span-full; }
 .fleet-table, .report table { @apply w-full border-collapse; }
+.table-scroll { @apply min-w-0 max-w-full overflow-x-auto; }
 .fleet-table caption, .report caption { @apply pb-2 text-start font-semibold; }
 .fleet-table th, .fleet-table td, .report th, .report td { @apply border-b border-line px-2 py-3 text-start align-top wrap-break-word; }
 .fleet-table th, .report th { @apply text-[0.8125rem] font-medium text-muted; }
@@ -40,6 +41,15 @@
 .bar-track { @apply h-2 overflow-hidden rounded-full bg-accent-soft; }
 .bar-fill { @apply block h-full bg-accent; }
 .bar-count { @apply text-end tabular-nums; }
+.chart-split { @apply grid min-w-0 items-start gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]; }
+.chart-card { @apply grid min-w-0 gap-3 overflow-hidden rounded-lg border border-line bg-surface p-4; }
+.chart-donut { @apply h-36 w-36 max-w-full shrink-0; }
+.headline-columns { @apply grid h-44 grid-cols-2 items-end gap-3 sm:grid-cols-4; }
+.headline-column { @apply grid h-full min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] items-end gap-2; }
+.headline-value { @apply text-sm font-semibold text-ink tabular-nums; }
+.headline-bar { @apply w-full rounded-t-md bg-accent; }
+.headline-label { @apply text-[0.75rem] leading-snug text-muted; }
+.week-line { @apply h-36 w-full max-w-full; }
 
 @media (max-width: 40rem) {
   .bar-row { @apply grid-cols-[minmax(0,1fr)_auto]; }

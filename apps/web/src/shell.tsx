@@ -107,28 +107,28 @@ export function Shell({ identity, signingOut, message, onSignOut, onExpire, onRe
   }, [identity, manager, location, signingOut, activity]);
 
   return (
-    <div className="grid min-h-svh grid-cols-1 bg-canvas md:grid-cols-[15rem_minmax(0,1fr)]">
-      <aside className="sticky top-0 flex h-auto flex-col gap-5 bg-navy px-3 py-5 text-[#e8eef6] md:h-svh">
+    <div className="grid min-h-svh min-w-0 grid-cols-1 overflow-x-hidden bg-canvas md:grid-cols-[15rem_minmax(0,1fr)]">
+      <aside className="sticky top-0 flex w-full min-w-0 flex-col gap-5 self-start overflow-x-hidden bg-navy px-3 py-4 text-[#e8eef6] md:h-dvh md:max-h-dvh md:overflow-y-auto">
         <div className="px-3 font-semibold text-white">Fleet Maintenance</div>
-        <nav className="grid content-start gap-1" aria-label="Fleet navigation">
+        <nav className="grid min-w-0 content-start gap-1" aria-label="Fleet navigation">
           {routes.map(({ hash: href, label }) => {
             const alerts = href === '#/alerts';
             const total = signingOut ? null : badge;
             const badgeLabel = total === null ? 'Overdue count unavailable' : `${total} overdue ${total === 1 ? 'alert' : 'alerts'}`;
             return <a key={href} href={href} aria-current={href === route.hash ? 'page' : undefined}
               aria-label={alerts ? `${label}, ${badgeLabel}` : undefined}
-              className="flex min-h-10 items-center justify-between gap-2 rounded-lg px-3 text-[#d6e2f0] no-underline hover:bg-navy-raised hover:text-white aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-white">
-              {label}
-              {alerts && <span className="min-w-5 rounded-full bg-white px-1.5 text-center text-xs leading-5 text-navy tabular-nums" role="status" aria-label={badgeLabel}>{total ?? '—'}</span>}
+              className="flex min-h-10 min-w-0 items-center justify-between gap-2 rounded-lg px-3 text-[#d6e2f0] no-underline hover:bg-navy-raised hover:text-white aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-white">
+              <span className="min-w-0 truncate">{label}</span>
+              {alerts && <span className="min-w-5 shrink-0 rounded-full bg-white px-1.5 text-center text-xs leading-5 text-navy tabular-nums" role="status" aria-label={badgeLabel}>{total ?? '—'}</span>}
             </a>;
           })}
         </nav>
-        <div className="mt-0 grid gap-3 border-t border-navy-raised px-3 pt-4 md:mt-auto">
-          <div className="grid gap-1 text-[0.8125rem] leading-snug">
-            <strong className="wrap-break-word">{identity.email}</strong>
+        <div className="mt-auto grid w-full min-w-0 shrink-0 gap-3 border-t border-navy-raised px-2 pt-4">
+          <div className="grid min-w-0 gap-1 text-[0.8125rem] leading-snug">
+            <strong className="break-all font-medium">{identity.email}</strong>
             <span className="text-[#9fb3c8]">{manager ? 'Manager' : 'Technician'}</span>
           </div>
-          <button className="border-[#3d5a78] bg-transparent text-white hover:bg-navy-raised" type="button" onClick={onSignOut} disabled={signingOut}>{signingOut ? 'Signing out…' : 'Sign out'}</button>
+          <button className="w-full max-w-full border-[#3d5a78] bg-transparent text-white hover:bg-navy-raised" type="button" onClick={onSignOut} disabled={signingOut}>{signingOut ? 'Signing out…' : 'Sign out'}</button>
         </div>
       </aside>
       <main className="m-3 min-w-0 md:m-5">

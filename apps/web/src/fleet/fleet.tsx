@@ -129,14 +129,14 @@ export function Fleet({ id, onExpire, onFleetChanged }: { id?: string; onExpire:
           <VehicleForm onExpire={onExpire} onSaved={(vehicle) => { changed(); setCreating(false); window.location.hash = `${vehicleHash}/${vehicle.id}`; }} />
         </section>}
         <ReadState {...list} />
-        {list.data?.items.length ? <table className="fleet-table vehicle-list">
+        {list.data?.items.length ? <div className="table-scroll"><table className="fleet-table vehicle-list">
           <caption>{showArchived ? 'Active and archived vehicles' : 'Active vehicles'}</caption>
           <thead><tr><th scope="col">Registration</th><th scope="col">Vehicle</th><th scope="col">Odometer</th><th scope="col">Status</th></tr></thead>
           <tbody>{list.data.items.map((vehicle) => <tr key={vehicle.id}>
             <th scope="row"><a href={`${vehicleHash}/${vehicle.id}`}>{vehicle.registration}</a></th>
             <td>{vehicle.make} {vehicle.model}</td><td>{numbers.format(vehicle.odometer)}</td><td><VehicleState vehicle={vehicle} /></td>
           </tr>)}</tbody>
-        </table> : list.data && <p>{cursor.page > 1 ? 'No vehicles on this page.' : showArchived ? 'No vehicles yet.' : 'No active vehicles.'}</p>}
+        </table></div> : list.data && <p>{cursor.page > 1 ? 'No vehicles on this page.' : showArchived ? 'No vehicles yet.' : 'No active vehicles.'}</p>}
         {(list.data || cursor.page > 1) && <Pager cursor={cursor} next={list.error ? null : list.data?.nextCursor} loading={list.loading} label="Vehicle pages" />}
       </>}
     <OdometerImport onExpire={onExpire} onImported={changed} />

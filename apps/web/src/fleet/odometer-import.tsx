@@ -44,14 +44,14 @@ export function OdometerImport({ onExpire, onImported }: { onExpire: () => void;
     {write.error && <p role="alert" className="problem">{write.error}</p>}
     {report && <div>
       <p role="status">{report.updated} updated, {report.unchanged} unchanged, {report.rejected} rejected</p>
-      <table className="fleet-table">
+      <div className="table-scroll"><table className="fleet-table">
         <caption>CSV row results</caption>
         <thead><tr><th scope="col">Row</th><th scope="col">Result</th><th scope="col">Reason</th></tr></thead>
         <tbody>{report.rows.map((row) => <tr key={row.row}>
           <th scope="row">{row.row}</th><td>{labels[row.status]}</td>
           <td>{row.code ? reasons.get(row.code) ?? 'This row could not be applied.' : '—'}</td>
         </tr>)}</tbody>
-      </table>
+      </table></div>
     </div>}
   </section>;
 }
