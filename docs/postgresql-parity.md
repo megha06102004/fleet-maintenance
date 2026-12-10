@@ -28,8 +28,8 @@ Session expiry is not an index. A later increment deletes expired rows. PostgreS
 
 ## Ordered increments
 
-1. Baseline, this commit. Relational tables, checks, partial indexes, grants, and this plan. No API adapter.
-2. Auth. Map sessions and users without changing cookie, CSRF, or the 24-hex principal id.
+1. Baseline and foundation checks. Relational tables, checks, partial indexes, grants, the unused driver pin, and this plan. No API adapter.
+2. Auth. Map sessions and users without changing cookie, CSRF, or the 24-hex principal id. This is the first increment that may import the pinned Prisma adapter.
 3. Vehicles and odometer history. Keep the conditional increase and the same-transaction reading insert.
 4. Service records, assignments, and timeline. Keep version fences and append-only events.
 5. Booking, start, completion, and due reconciliation. Use one interactive transaction and at most three retries on SQLSTATE `40001` or a unique-index race. Do not loop inside the transaction callback.
@@ -39,4 +39,4 @@ Session expiry is not an index. A later increment deletes expired rows. PostgreS
 
 ## Local verification
 
-Prisma `7.10.1` and `@prisma/client` `7.10.1` are pinned. `prisma migrate deploy` applied `20261210153000_baseline` to the disposable native PostgreSQL 16 loopback fixture, and a second deploy reported no pending migrations. The fixture URI is not stored in Git. The PostgreSQL server was left running.
+Prisma `7.10.1`, `@prisma/client` `7.10.1`, and `@prisma/adapter-pg` `7.10.1` are pinned with `pg` `8.23.1`. None of those packages is imported by the API. `prisma validate` passed. `prisma migrate deploy` applied `20261210153000_baseline` and `20261210184500_foundation_checks` to the disposable native PostgreSQL 16 loopback fixture, and a second deploy reported no pending migrations. The fixture URI is not stored in Git. The PostgreSQL server was left running. The public MongoDB demo was not changed.

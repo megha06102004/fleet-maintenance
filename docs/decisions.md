@@ -195,3 +195,9 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** Run MongoDB 8.0.38 as a private authenticated single-node replica set on the Oracle VM, and serve React and Express from one process at `https://undergod.taile60cea.ts.net:8443`. The runtime user authenticates with `authSource=fleet_demo`. Tailscale Funnel proxies only `127.0.0.1:3010`.
 - **Rejected:** Publishing the database port, splitting the browser onto another origin, and changing tailnet policy. Funnel was already allowed on ports 443, 8443, and 10000.
 - **Why:** The public readiness check returned `{"status":"ready"}`. Both seeded roles signed in through that HTTPS origin. One VM disk is the durability limit: the volume survives a container restart, not loss of the machine.
+
+## Decision 33 — Keep MongoDB running while the SQL schema is verified
+
+- **Chose:** Add a PostgreSQL baseline the maintainer can read and change, and leave the API on MongoDB. Public ids stay 24 lowercase hex characters. Timestamps stay UTC. Integers stay inside the JSON safe range. One vehicle keeps one active preventive record. `fleet_runtime` gets the same table privileges as `fleetRuntime`, and timeline and mileage tables accept select and insert only.
+- **Rejected:** Switching the public demo in this increment, editing the applied baseline after deploy, and wiring Prisma into Express before the adapter increments exist.
+- **Why:** The maintainer knows SQL better than MongoDB. The live deployment stays until that replacement is independently verified. Prisma Migrate applied both foundation migrations to a disposable loopback database, and a repeat found nothing pending.

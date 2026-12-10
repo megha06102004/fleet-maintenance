@@ -46,6 +46,7 @@ model User {
   readings           OdometerReading[] @relation("ReadingActor")
   assignments        Assignment[]
   actedEvents        ServiceEvent[]    @relation("EventActor")
+  eventTechnicians   ServiceEvent[]    @relation("EventTechnician")
   dismissals         AlertDismissal[]
 
   @@map("users")
@@ -138,6 +139,7 @@ model ServiceEvent {
   noteText        String?          @map("note_text") @db.VarChar(2000)
   record          ServiceRecord    @relation(fields: [serviceRecordId], references: [id])
   actor           User?            @relation("EventActor", fields: [actorId], references: [id])
+  technician      User?            @relation("EventTechnician", fields: [technicianId], references: [id])
 
   @@unique([serviceRecordId, sequence], map: "serviceEvents_record_sequence_unique")
   @@map("serviceEvents")

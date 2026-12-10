@@ -703,3 +703,11 @@ Hermes added `vercel.json`, `deploy/split/fleet-api.service`, and `deploy/split/
 ### Hermes implementation
 
 The maintainer knows SQL better than MongoDB and needs to maintain the schema directly, so Atlas is no longer the planned database. Prisma 7.10.1 and `@prisma/client` 7.10.1 are pinned. The baseline keeps 24-hex public ids, UTC timestamps, safe-integer bounds, one active preventive record, and append-only grants. `prisma migrate deploy` applied that baseline to the disposable loopback fixture, and the repeat reported no pending migrations. The server was left running. The live demo was not changed, and the fixture URI was not written to Git. Graphify 0.9.54 refreshed the local AST graph to 1,031 nodes, 1,926 edges, and 74 communities. The SQL migration was not parsed because the SQL grammar package is not installed.
+
+### Completion prompt
+
+> Complete the PostgreSQL and Prisma foundation described in /home/radical/.local/state/fleet-maintenance/postgresql-prisma-context.md. Verify the schema and repeatable migrations against the isolated local PostgreSQL fixture, update the exact AI prompt log and project docs, then commit this scoped increment locally. Leave the existing MongoDB demo and public deployment untouched.
+
+### Hermes implementation
+
+The first baseline commit left the stored email length, label text, due-write fence, preventive cycle length, and event technician reference short of the OpenAPI and MongoDB invariants. A second migration adds those checks and the technician foreign key. `@prisma/adapter-pg` 7.10.1 and `pg` 8.23.1 are pinned and not imported. `prisma validate` passed. `prisma migrate deploy` applied `20261210184500_foundation_checks`, and the repeat reported no pending migrations. Both migration names are recorded as finished. The runtime role still has no update or delete grant on timeline or mileage tables. The public demo was not changed, and the fixture URI was not written to Git. Graphify 0.9.54 refreshed the local AST graph to 1,039 nodes, 1,934 edges, and 76 communities. The SQL migrations were not parsed because the SQL grammar package is not installed.

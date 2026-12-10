@@ -1,5 +1,7 @@
 # Schema
 
+The running store is MongoDB. The PostgreSQL baseline at the end is verified and unused by the API and the public demo.
+
 ## Implemented: `users`, `sessions`, `vehicles`, `odometerReadings`, `serviceEvents`, `serviceRecords`, `assignments`, and `alertDismissals`
 
 The ordered migration CLI first applies `001-users`. It creates `users` with a strict validator, or handles `NamespaceExists` by applying the same validator via [`collMod`](https://www.mongodb.com/docs/manual/reference/command/collmod/). `emailNormalized` and `passwordHash` are required BSON strings; `role` is required and accepts only `manager` or `technician`. The unique ascending index `users_emailNormalized_unique` enforces exact stored-value uniqueness. Sign-in normalizes the submitted email and verifies the stored Argon2id PHC hash. The validator does not provision users or verify hash parameters.
@@ -62,3 +64,26 @@ Dashboard overdue uses `serviceRecords_preventive_dueAt_id` (20 then 2,000 keys)
 FM-028 keeps that page in the snapshot. At 100× the coalesced assignment lookup uses `assignments_technician_record` (127,001 keys and documents) and the following service-record probe uses `_id_` (102,000 keys and documents). The users cursor remains a collection scan. The same page took 4.5 seconds against 8.7 seconds for the pipeline lookup. The k6 anchor was `2026-12-10T08:14:59.438Z`. Dashboard p95 was 86 ms and 85 ms at 1×. The two 100× diagnostic requests were HTTP 200, with a 5.6-second median. That pair is still too small for a stable p95. The executed users stages are collection scan, two lookups, group, sort, and facet; the assignment unwind is inside the first lookup.
 
 The independent 100× k6 fixture confirmed both lookup counters with its standard seed. The assignment lookup examined 126,000 keys and documents, and the service-record lookup examined 102,000. Dashboard p95 was 80–85 ms at 1×, and the two 100× dashboard requests returned HTTP 200 with a median of 5.57 seconds.
+
+## PostgreSQL baseline, not the running store
+
+Prisma Migrate applied `20261210153000_baseline` and `20261210184500_foundation_checks` to a disposable PostgreSQL 16 loopback database. A second deploy found nothing pending. The API does not import Prisma or `pg`. Those packages are pinned for the later adapter: Prisma and `@prisma/client` and `@prisma/adapter-pg` at 7.10.1, and `pg` at 8.23.1.
+
+Public ids stay `char(24)` lowercase hex. Token hashes stay `char(64)` lowercase hex. Timestamps are `timestamptz(3)` and are written in UTC. Odometer, distance, sequence, and reading values are `bigint` values from 0 through 9007199254740991. `version` and `interval_days` stay integers. Email is stored only after normalization, at 1–254 characters. Make and model are 1–80 nonblank characters. A preventive `cycle_key` is 1–64 characters.
+
+| Table | Relationships | Database constraints the application does not replace |
+| --- | --- | --- |
+| `users` | one user, many sessions, readings, assignments, events, and dismissals | unique normalized email; role enum |
+| `sessions` | many sessions, one user | unique token hash; user foreign key |
+| `vehicles` | one vehicle, many readings and service records | unique registration; deferred foreign key to the baseline service record |
+| `odometerReadings` | many readings, one vehicle and one actor | value bound; both foreign keys; runtime role may select and insert only |
+| `serviceRecords` | many records, one vehicle; one record, many events and assignments; one optional dismissal | one preventive cycle per vehicle; one active preventive record per vehicle |
+| `serviceEvents` | many events, one record; optional actor and technician | unique record sequence; details match the event type; runtime role may select and insert only |
+| `assignments` | the technician-to-record relationship, with its own id and `assigned_at` | one row per pair |
+| `alertDismissals` | one dismissal shares the preventive record id | foreign keys to that record and the actor; runtime role may select and insert only |
+
+There is no many-to-many table without its own id. `assignments` is that relationship. Current odometer, completion baselines, the first observed mileage, and the due-write fence stay on `vehicles` so a threshold check does not replay history. That is the same denormalization as MongoDB.
+
+The database does not decide technician eligibility, viewer scope, allowed status transitions, or an odometer increase. Those stay in the application, with write predicates. Foreign keys are stricter than MongoDB: a service row cannot keep a missing vehicle, actor, or technician. Session expiry is not automatic. A later increment deletes expired rows. PostgreSQL has no measurement at 100× yet. The indexes mirror the MongoDB lookup indexes, and the numbers above remain MongoDB measurements.
+
+`fleet_runtime` has the same table privileges as `fleetRuntime`: users select; sessions select, insert, and delete; vehicles select, insert, and update; readings and events select and insert; service records select, insert, and update; assignments select, insert, and delete; dismissals select and insert. The runtime role is not the table owner. `fleet_migrate` is the separate migration principal and is not the API identity.
