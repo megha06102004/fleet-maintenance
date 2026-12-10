@@ -29,7 +29,7 @@ From the repository root, use `nvm install` if the pinned runtime is absent, the
 | `npm ci` | Install both workspaces from the root lockfile. |
 | `npm run lint` | Run ESLint flat-config checks on application source, Vite config, scripts, and MongoDB integration tests. Warnings fail the check. |
 | `npm run dev` | Start Vite on `http://127.0.0.1:5173` and Express on loopback port `3000`; override with `WEB_PORT` and `PORT`. |
-| `npm run typecheck` | Check both TypeScript workspaces. |
+| `npm run typecheck` | Generate the Prisma client, then check both TypeScript workspaces. A clean checkout does not need a separate generate step. |
 | `npm run build` | Generate the Prisma client, compile Express, and bundle the React app. |
 | `npm start` | Serve the completed build on `http://127.0.0.1:3000`; override `HOST` and `PORT`. |
 | `npm run smoke` | Build and verify the HTML/module entry, OpenAPI health examples and media types, HTTP 200/400/404, and HEAD through the Vite proxy and Express production origin. No database or browser dependency. |
@@ -240,7 +240,7 @@ The local rehearsal used a disposable `fleet_demo_<32 hex>` database on the auth
 
 The observed host is the Oracle VM, not Atlas. MongoDB 8.0.38 runs as a private authenticated replica set on the Compose network. Its port is not published. The app container uses `mongo:27017` and `authSource=fleet_demo`. Express serves the React build on loopback port 3010, and Tailscale Funnel proxies only that port to `https://undergod.taile60cea.ts.net:8443`. Funnel was already allowed on 443, 8443, and 10000, so no tailnet policy or DNS change was made. Public readiness returned `{"status":"ready"}`. Both seeded roles signed in through that origin. Existing VM listeners were left running. One disk is the durability limit.
 
-A parallel staging instance is installed and is not the reviewer demo. Vercel project `fleet-maintenance-pg-staging` serves `https://fleet-maintenance-pg-staging.vercel.app` and rewrites `/api/v1/:path*` to Funnel port 10000. Oracle runs commit `22ac093` under systemd as `fleet-split` on `127.0.0.1:3011`, with native PostgreSQL 16.16 listening only on `127.0.0.1:5432`. The 8443 Funnel route still proxies `127.0.0.1:3010`. The live demo still uses MongoDB.
+A parallel staging instance is the verified public application. Vercel project `fleet-maintenance-pg-staging` serves `https://fleet-maintenance-pg-staging.vercel.app` and rewrites `/api/v1/:path*` to Funnel port 10000. Oracle runs the audited snapshot under systemd as `fleet-split` on `127.0.0.1:3011`. Its `DATABASE_URL` is the Neon `fleet_app` role on the direct Singapore host, with `sslmode=verify-full`. Native PostgreSQL 16.16 remains on `127.0.0.1:5432` for rollback and is not the process database. The 8443 Funnel route still proxies `127.0.0.1:3010`. That reviewer demo still uses MongoDB.
 
 ## Completing a service
 

@@ -48,3 +48,5 @@ Prisma `7.10.1`, `@prisma/client` `7.10.1`, and `@prisma/adapter-pg` `7.10.1` ar
 ## Neon compatibility
 
 No Neon account is authenticated, so the baseline was not applied to Neon. Neon documents that the project owner belongs to `neon_superuser`, which has `CREATEROLE` but is not a superuser, and that a role created with SQL does not inherit that membership. The baseline `CREATE ROLE` and table grants are therefore compatible when migration uses the owner on the direct TLS host (`sslmode=require`, hostname without `-pooler`). The runtime connection must be a separate `fleet_app` role. It must also use a direct TLS host, because the application pool sets `TimeZone=UTC` and the pooled host does not keep session state. Oracle staging and the reviewer demo were not changed.
+
+That account was authenticated after the audit increment. The owner then applied both migrations on the direct host with `sslmode=verify-full`. The client session used TLS 1.3 and an authorized certificate. `fleet_app` is not a member of `neon_superuser`. The public API uses that role. The pooled hostname is not used.
