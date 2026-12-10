@@ -31,7 +31,22 @@
 .queue textarea { @apply min-h-24 resize-y; }
 .queue-field { @apply grid min-w-0 gap-1; }
 .queue-meta, .queue-facts { @apply m-0 flex flex-wrap gap-x-4 gap-y-2 text-sm text-muted; }
-.queue-help { @apply text-[0.8125rem]; }
+.queue-help { @apply text-[0.8125rem] text-muted; }
+.timeline { @apply relative m-0 max-w-3xl list-none gap-0 p-0; }
+.timeline li.timeline-item { @apply relative grid grid-cols-[1.25rem_minmax(0,1fr)] gap-4 border-0 bg-transparent p-0 pb-6; }
+.timeline li.timeline-item::before { content: ""; @apply absolute top-3 bottom-0 left-[0.35rem] w-px bg-line; }
+.timeline li.timeline-item:last-child { @apply pb-0; }
+.timeline li.timeline-item:last-child::before { @apply hidden; }
+.timeline-mark { @apply relative z-10 mt-1.5 size-3 rounded-full border-2 border-accent bg-surface; }
+.timeline-card { @apply grid min-w-0 gap-2 rounded-lg border border-line bg-surface px-4 py-3; }
+.timeline-meta { @apply m-0 grid gap-3 sm:grid-cols-3; }
+.timeline-meta div { @apply grid min-w-0 gap-1; }
+.timeline-meta dt { @apply text-[0.75rem] font-medium text-muted; }
+.timeline-meta dd { @apply m-0 break-all text-sm text-ink; }
+.note-text { @apply m-0 rounded-md bg-canvas px-3 py-2 text-sm leading-relaxed whitespace-pre-wrap; }
+.queue form.note-form { @apply grid max-w-2xl items-stretch gap-0; }
+.note-composer { @apply grid gap-2 rounded-lg border border-line bg-surface p-4; }
+.note-composer textarea { @apply min-h-32 w-full resize-y; }
 .metrics { @apply grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3; }
 .metrics div, .report-card { @apply min-w-0 rounded-lg border border-line bg-surface p-4; }
 .metrics dt, .report-card span { @apply text-[0.8125rem] text-muted; }

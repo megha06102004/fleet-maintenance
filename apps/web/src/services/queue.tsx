@@ -175,10 +175,17 @@ function Timeline({ id, revision, names, onExpire, onChanged }: {
     {page.data && <ol className="timeline">
       {page.data.items.map((item) => {
         const text = eventText(item, names);
-        return <li key={item.sequence}>
-          <strong>{text.title}</strong>
-          {text.note && <p className="note-text">{text.note}</p>}
-          <p className="queue-meta"><span>Sequence {item.sequence}</span><span>{text.actor}</span><When at={item.occurredAt} /></p>
+        return <li className="timeline-item" key={item.sequence}>
+          <span className="timeline-mark" aria-hidden="true" />
+          <div className="timeline-card">
+            <strong>{text.title}</strong>
+            {text.note && <p className="note-text">{text.note}</p>}
+            <dl className="timeline-meta">
+              <div><dt>Sequence</dt><dd>{item.sequence}</dd></div>
+              <div><dt>Recorded by</dt><dd>{text.actor}</dd></div>
+              <div><dt>When</dt><dd><When at={item.occurredAt} /></dd></div>
+            </dl>
+          </div>
         </li>;
       })}
     </ol>}
@@ -196,13 +203,15 @@ function Timeline({ id, revision, names, onExpire, onChanged }: {
         setAfter(cursor);
       }}>Next</button>
     </div>
-    <form onSubmit={add} aria-busy={write.busy}>
-      <div className="queue-field"><label htmlFor={`note-${id}`}>Note</label>
-        <textarea id={`note-${id}`} value={draft} readOnly={write.busy} maxLength={4000} onChange={(event) => setDraft(event.target.value)} /></div>
-      <p className="queue-help">{points} / 2000 characters. A note cannot be edited or deleted.</p>
-      {write.error && <p className="problem" role="alert">{write.error === ambiguousWrite
-        ? 'Could not confirm whether the note was saved. Check the timeline before trying again.' : write.error}</p>}
-      <button type="submit" disabled={write.busy || points < 1 || points > 2000}>{write.busy ? 'Adding note…' : 'Add note'}</button>
+    <form className="note-form" onSubmit={add} aria-busy={write.busy}>
+      <div className="note-composer">
+        <label htmlFor={`note-${id}`}>Note</label>
+        <textarea id={`note-${id}`} rows={5} value={draft} readOnly={write.busy} maxLength={4000} onChange={(event) => setDraft(event.target.value)} />
+        <p className="queue-help">{points} / 2000 characters. A note cannot be edited or deleted.</p>
+        {write.error && <p className="problem" role="alert">{write.error === ambiguousWrite
+          ? 'Could not confirm whether the note was saved. Check the timeline before trying again.' : write.error}</p>}
+        <div><button type="submit" disabled={write.busy || points < 1 || points > 2000}>{write.busy ? 'Adding note…' : 'Add note'}</button></div>
+      </div>
     </form>
   </section>;
 }
