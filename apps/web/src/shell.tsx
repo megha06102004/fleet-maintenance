@@ -107,8 +107,8 @@ export function Shell({ identity, signingOut, message, onSignOut, onExpire, onRe
   }, [identity, manager, location, signingOut, activity]);
 
   return (
-    <div className="grid min-h-svh min-w-0 grid-cols-1 overflow-x-hidden bg-canvas md:grid-cols-[15rem_minmax(0,1fr)]">
-      <aside className="sticky top-0 flex w-full min-w-0 flex-col gap-5 self-start overflow-x-hidden bg-navy px-3 py-4 text-[#e8eef6] md:h-dvh md:max-h-dvh md:overflow-y-auto">
+    <div className="min-h-svh min-w-0 bg-canvas md:pl-[15rem]">
+      <aside className="flex w-full min-w-0 flex-col gap-5 overflow-x-hidden bg-navy px-3 py-4 text-[#e8eef6] md:fixed md:inset-y-0 md:left-0 md:z-20 md:h-dvh md:w-[15rem] md:overflow-y-auto">
         <div className="px-3 font-semibold text-white">Fleet Maintenance</div>
         <nav className="grid min-w-0 content-start gap-1" aria-label="Fleet navigation">
           {routes.map(({ hash: href, label }) => {

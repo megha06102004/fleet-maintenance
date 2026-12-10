@@ -42,14 +42,14 @@
 .bar-fill { @apply block h-full bg-accent; }
 .bar-count { @apply text-end tabular-nums; }
 .chart-split { @apply grid min-w-0 items-start gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]; }
-.chart-card { @apply grid min-w-0 gap-3 overflow-hidden rounded-lg border border-line bg-surface p-4; }
+.chart-card { @apply grid min-w-0 gap-3 rounded-lg border border-line bg-surface p-4; }
 .chart-donut { @apply h-36 w-36 max-w-full shrink-0; }
 .headline-columns { @apply grid h-44 grid-cols-2 items-end gap-3 sm:grid-cols-4; }
 .headline-column { @apply grid h-full min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] items-end gap-2; }
 .headline-value { @apply text-sm font-semibold text-ink tabular-nums; }
 .headline-bar { @apply w-full rounded-t-md bg-accent; }
 .headline-label { @apply text-[0.75rem] leading-snug text-muted; }
-.week-line { @apply h-36 w-full max-w-full; }
+.week-line { @apply block h-36 w-full max-w-full; }
 
 @media (max-width: 40rem) {
   .bar-row { @apply grid-cols-[minmax(0,1fr)_auto]; }

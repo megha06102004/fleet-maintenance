@@ -104,8 +104,8 @@ function StatusDonut({ counts }: { counts: Dashboard['byStatus'] }) {
 function WeekLine({ weeks }: { weeks: Week[] }) {
   const width = 320;
   const height = 128;
-  const padX = 12;
-  const padY = 16;
+  const padX = 24;
+  const padY = 20;
   const peak = Math.max(...weeks.map((week) => week.completed));
   const points = weeks.map((week, index) => {
     const x = padX + (weeks.length === 1 ? 0 : index / (weeks.length - 1) * (width - padX * 2));
@@ -117,7 +117,7 @@ function WeekLine({ weeks }: { weeks: Week[] }) {
   return <figure className="chart-card">
     <figcaption>Weekly completions</figcaption>
     <p className="text-sm text-muted">Same eight weeks as the table below. The last point is the current partial week.</p>
-    <svg className="week-line" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Line chart of completions by UTC week">
+    <svg className="week-line" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label="Line chart of completions by UTC week">
       <polygon points={area} fill="#e8f0ff" />
       <polyline points={line} fill="none" stroke="#0f62fe" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
       {points.map((point) => <circle key={point.week.weekStart} cx={point.x} cy={point.y} r="3.5" fill="#0f62fe" />)}
