@@ -64,7 +64,7 @@ function Filters({ manager, query, technicians, known, onApply }: {
     if (manager && /^[a-f0-9]{24}$/i.test(technicianId)) next.technicianId = technicianId.toLowerCase();
     onApply(next);
   }
-  return <form className="queue-section" onSubmit={apply} aria-label="Service record filters">
+  return <form className="queue-filters" onSubmit={apply} aria-label="Service record filters">
     <div className="queue-field"><label htmlFor="service-search">Search</label>
       <input id="service-search" name="q" defaultValue={query.q ?? ''} maxLength={200} /></div>
     <div className="queue-field"><label htmlFor="vehicle-filter">Vehicle ID</label>

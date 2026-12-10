@@ -23,7 +23,6 @@ function App() {
   return (
     <main className="entry">
       <section className="entry-card" aria-labelledby="title">
-        <div className="brand-mark" aria-hidden="true">FM</div>
         <h1 id="title">Fleet Maintenance</h1>
         {session.kind === 'checking' && <p role="status">Checking your session…</p>}
         {session.kind === 'unavailable' && <>
@@ -31,7 +30,7 @@ function App() {
           <button type="button" onClick={bootstrap}>Retry session check</button>
         </>}
         {session.kind === 'guest' && <>
-          <p>Sign in to your fleet workspace.</p>
+          <p>Sign in with the manager or technician account.</p>
           {session.message && <p className="problem" role="alert">{session.message}</p>}
           <form onSubmit={submit} aria-busy={signingIn}>
             <label htmlFor="email">Email</label>

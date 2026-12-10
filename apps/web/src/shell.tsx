@@ -107,9 +107,9 @@ export function Shell({ identity, signingOut, message, onSignOut, onExpire, onRe
   }, [identity, manager, location, signingOut, activity]);
 
   return (
-    <>
+    <div className="app">
       <header className="topbar">
-        <div className="brand"><span className="brand-mark" aria-hidden="true">FM</span> Fleet Maintenance</div>
+        <div className="brand">Fleet Maintenance</div>
         <div className="account">
           <div className="account-info"><strong>{identity.email}</strong><span>{manager ? 'Manager' : 'Technician'}</span></div>
           <button className="secondary" type="button" onClick={onSignOut} disabled={signingOut}>{signingOut ? 'Signing out…' : 'Sign out'}</button>
@@ -130,7 +130,6 @@ export function Shell({ identity, signingOut, message, onSignOut, onExpire, onRe
         </nav>
         <main className="page">
           {message && <p className="problem" role="alert">{message}</p>}
-          <p className="eyebrow">{manager ? 'Fleet workspace' : 'Technician workspace'}</p>
           <h1 ref={heading} tabIndex={-1}>{route.label}</h1>
           {manager && route.hash === '#/vehicles'
             ? <Fleet id={vehicleId} onExpire={() => onExpire(identity)} onFleetChanged={() => setActivity((value) => value + 1)} />
@@ -143,6 +142,6 @@ export function Shell({ identity, signingOut, message, onSignOut, onExpire, onRe
               : <p>This screen is not available in this version.</p>}
         </main>
       </div>
-    </>
+    </div>
   );
 }
