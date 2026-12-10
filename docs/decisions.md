@@ -231,3 +231,9 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** Put service search, CSV export, overdue alerts, dismissal, and dashboard reads on one opt-in insight store. MongoDB remains the default. Search escapes `%`, `_`, and `\` before `ILIKE`. Null schedules sort last in either direction. Dashboard reads share one repeatable-read transaction. A repeated dismissal keeps the first actor and time.
 - **Rejected:** Reading a PostgreSQL URL from `createAuthRuntime`, and copying the live demo database in the same change.
 - **Why:** The public demo must keep using MongoDB. The fixture test proved role scope, wildcard escaping, CSV order, one dismissal, and a dashboard overdue count that still includes a dismissed alert. No local MongoDB replica set was listening, so that suite was not rerun.
+
+## Decision 39 — Select PostgreSQL only by an explicit startup flag
+
+- **Chose:** Keep MongoDB as the process default. `createAuthRuntime` does not read `DATABASE_URL`. `npm start` and `npm run dev` open PostgreSQL only when `FLEET_STORE=postgresql` is set with `APP_ORIGIN` and `DATABASE_URL`. Migration, the `fleet_app` login role, and the synthetic seed are separate commands and do not run at startup.
+- **Rejected:** Switching whenever `DATABASE_URL` is present, because tests and the smoke launcher inherit that variable. Also rejected copying the live demo database and changing the public MongoDB deployment.
+- **Why:** The public demo must keep using MongoDB. A disposable demo database proved the role boundary, an idempotent seed, readiness, and the browser journey through both roles. No local MongoDB replica set was listening, so the MongoDB API suite was not rerun.

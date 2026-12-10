@@ -17,6 +17,7 @@ export interface AuthDependencies {
   fleet?: FleetStore;
   work?: WorkStore;
   insights?: InsightStore;
+  probe?: (signal: AbortSignal) => Promise<boolean>;
 }
 
 export function createAuthRuntime(env = process.env) {

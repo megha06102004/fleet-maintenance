@@ -13,10 +13,15 @@ try {
 }
 
 const host = process.env.HOST ?? '127.0.0.1';
-const auth = createAuthRuntime();
+const auth = process.env.FLEET_STORE === 'postgresql'
+  ? await import('./db/postgres-runtime.ts').then((mod) => mod.createPostgresRuntime())
+  : createAuthRuntime();
 try {
   const { server, port } = await listen(createApp(fileURLToPath(webRoot), auth?.deps), host, readPort('PORT', 3000));
-  const stopDueCatchUp = auth && startDueCatchUp(auth.deps.db);
+  const dueCatchUp = auth && 'startDueCatchUp' in auth ? auth.startDueCatchUp : undefined;
+  const stopDueCatchUp = typeof dueCatchUp === 'function'
+    ? dueCatchUp()
+    : auth?.deps.db ? startDueCatchUp(auth.deps.db) : undefined;
   registerShutdown(async () => {
     const stopped = stopDueCatchUp?.();
     try {

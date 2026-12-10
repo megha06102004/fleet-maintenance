@@ -8,6 +8,9 @@
     "db:migrate": "node src/db/migrate.ts",
     "db:seed-demo": "node src/db/seed-demo.ts",
     "db:provision-role": "node src/db/provision-role.ts",
+    "db:migrate:pg": "node src/db/postgres-migrate.ts",
+    "db:seed-demo:pg": "node src/db/postgres-seed.ts",
+    "db:provision-role:pg": "node src/db/postgres-provision.ts",
     "test:mongo": "node --test test/*.test.mjs"
   },
   "dependencies": {

@@ -7,7 +7,9 @@ import { closeHttp, listen, readPort, registerShutdown } from '../apps/api/src/h
 const host = '127.0.0.1';
 const webPort = readPort('WEB_PORT', 5173);
 const apiPort = readPort('PORT', 3000);
-const auth = createAuthRuntime();
+const auth = process.env.FLEET_STORE === 'postgresql'
+  ? await import('../apps/api/src/db/postgres-runtime.ts').then((mod) => mod.createPostgresRuntime())
+  : createAuthRuntime();
 let server;
 let vite;
 let closingApi;
