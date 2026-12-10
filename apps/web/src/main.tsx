@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { useSession } from './session';
 import { Shell } from './shell';
 import './style.css';
+import './ui.css';
 
 function App() {
   const { session, signingIn, bootstrap, signIn, signOut, expire, recheck } = useSession();
@@ -21,23 +22,23 @@ function App() {
   }
 
   return (
-    <main className="entry">
-      <section className="entry-card" aria-labelledby="title">
-        <h1 id="title">Fleet Maintenance</h1>
-        {session.kind === 'checking' && <p role="status">Checking your session…</p>}
+    <main className="grid min-h-svh place-items-center bg-canvas p-4">
+      <section className="w-full max-w-sm rounded-xl border border-line bg-surface px-6 py-8" aria-labelledby="title">
+        <h1 id="title" className="mb-2">Fleet Maintenance</h1>
+        {session.kind === 'checking' && <p className="text-muted" role="status">Checking your session…</p>}
         {session.kind === 'unavailable' && <>
           <p className="problem" role="alert">{session.message}</p>
           <button type="button" onClick={bootstrap}>Retry session check</button>
         </>}
         {session.kind === 'guest' && <>
-          <p>Sign in with the manager or technician account.</p>
+          <p className="text-muted">Sign in with the manager or technician account.</p>
           {session.message && <p className="problem" role="alert">{session.message}</p>}
-          <form onSubmit={submit} aria-busy={signingIn}>
-            <label htmlFor="email">Email</label>
+          <form className="mt-6 grid gap-3" onSubmit={submit} aria-busy={signingIn}>
+            <label className="text-sm font-medium" htmlFor="email">Email</label>
             <input id="email" name="email" type="email" autoComplete="username" required maxLength={254} readOnly={signingIn} />
-            <label htmlFor="password">Password</label>
+            <label className="text-sm font-medium" htmlFor="password">Password</label>
             <input id="password" name="password" type="password" autoComplete="current-password" required readOnly={signingIn} />
-            <button type="submit" disabled={signingIn}>{signingIn ? 'Signing in…' : 'Sign in'}</button>
+            <button className="mt-2" type="submit" disabled={signingIn}>{signingIn ? 'Signing in…' : 'Sign in'}</button>
           </form>
         </>}
       </section>

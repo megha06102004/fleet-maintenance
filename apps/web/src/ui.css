@@ -1,0 +1,47 @@
+@reference "./style.css";
+
+.fleet, .queue, .report { @apply min-w-0; }
+.fleet-section, .queue-section, .report-section { @apply mt-6 grid gap-3; }
+.fleet-actions, .fleet-pager, .archive-filter, .report-pager, .queue-actions, .queue-pager { @apply flex flex-wrap items-center gap-3; }
+.fleet-pager, .queue-list, .timeline, .history-list, .alert-list { @apply my-4; }
+.archive-filter input { @apply h-4 w-4 accent-ink; }
+.fleet-form { @apply grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2; }
+.fleet-form label, .queue label { @apply text-sm font-medium; }
+.fleet-wide { @apply col-span-full; }
+.fleet-table, .report table { @apply w-full border-collapse; }
+.fleet-table caption, .report caption { @apply pb-2 text-start font-semibold; }
+.fleet-table th, .fleet-table td, .report th, .report td { @apply border-b border-line px-2 py-3 text-start align-top wrap-break-word; }
+.fleet-table th, .report th { @apply text-[0.8125rem] font-medium text-muted; }
+.vehicle-state, .status { @apply inline-block rounded-full bg-accent-soft px-2 py-0.5 text-[0.8125rem] font-medium text-ink; }
+.vehicle-state.archived { @apply bg-canvas text-muted; }
+.history-list, .queue-list, .timeline, .alert-list { @apply grid list-none gap-3 p-0; }
+.alert-list { @apply max-w-xl gap-4; }
+.history-list li, .queue-list li, .timeline li, .alert-list li { @apply grid gap-3 rounded-lg border border-line bg-surface p-4 leading-normal; }
+.history-list p, .note-text, .queue-list p { @apply whitespace-pre-wrap; }
+.fleet-facts, .alert-facts { @apply m-0 grid gap-3; }
+.fleet-facts { @apply grid-cols-[repeat(auto-fit,minmax(8rem,1fr))]; }
+.alert-facts { @apply grid-cols-2; }
+.fleet-facts dt, .alert-facts dt, .queue-facts dt { @apply text-[0.8125rem] font-medium text-muted; }
+.fleet-facts dd, .alert-facts dd, .queue-facts dd { @apply m-0 text-ink; }
+.alert-facts div { @apply grid gap-1; }
+.queue-filters { @apply mb-6 grid grid-cols-[repeat(auto-fit,minmax(10.5rem,1fr))] items-end gap-3 border-0 p-0; }
+.queue-filters button { @apply w-full; }
+.queue form:not(.queue-filters) { @apply flex flex-wrap items-end gap-3; }
+.queue textarea { @apply min-h-24 resize-y; }
+.queue-field { @apply grid min-w-0 gap-1; }
+.queue-meta, .queue-facts { @apply m-0 flex flex-wrap gap-x-4 gap-y-2 text-sm text-muted; }
+.queue-help { @apply text-[0.8125rem]; }
+.metrics { @apply grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3; }
+.metrics div, .report-card { @apply min-w-0 rounded-lg border border-line bg-surface p-4; }
+.metrics dt, .report-card span { @apply text-[0.8125rem] text-muted; }
+.metrics dd, .report-card strong { @apply mt-2 text-2xl font-semibold text-accent tabular-nums; }
+.bars { @apply mt-4 grid gap-3; }
+.bar-row { @apply grid grid-cols-[7.5rem_minmax(0,1fr)_2rem] items-center gap-3; }
+.bar-track { @apply h-2 overflow-hidden rounded-full bg-accent-soft; }
+.bar-fill { @apply block h-full bg-accent; }
+.bar-count { @apply text-end tabular-nums; }
+
+@media (max-width: 40rem) {
+  .bar-row { @apply grid-cols-[minmax(0,1fr)_auto]; }
+  .bar-row span:first-child { @apply col-span-full; }
+}

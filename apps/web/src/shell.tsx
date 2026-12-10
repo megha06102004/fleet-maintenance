@@ -107,29 +107,33 @@ export function Shell({ identity, signingOut, message, onSignOut, onExpire, onRe
   }, [identity, manager, location, signingOut, activity]);
 
   return (
-    <div className="app">
-      <aside className="sidebar">
-        <div className="brand">Fleet Maintenance</div>
-        <nav className="side-tabs" aria-label="Fleet navigation">
+    <div className="grid min-h-svh grid-cols-1 bg-canvas md:grid-cols-[15rem_minmax(0,1fr)]">
+      <aside className="sticky top-0 flex h-auto flex-col gap-5 bg-navy px-3 py-5 text-[#e8eef6] md:h-svh">
+        <div className="px-3 font-semibold text-white">Fleet Maintenance</div>
+        <nav className="grid content-start gap-1" aria-label="Fleet navigation">
           {routes.map(({ hash: href, label }) => {
             const alerts = href === '#/alerts';
             const total = signingOut ? null : badge;
             const badgeLabel = total === null ? 'Overdue count unavailable' : `${total} overdue ${total === 1 ? 'alert' : 'alerts'}`;
             return <a key={href} href={href} aria-current={href === route.hash ? 'page' : undefined}
-              aria-label={alerts ? `${label}, ${badgeLabel}` : undefined}>
+              aria-label={alerts ? `${label}, ${badgeLabel}` : undefined}
+              className="flex min-h-10 items-center justify-between gap-2 rounded-lg px-3 text-[#d6e2f0] no-underline hover:bg-navy-raised hover:text-white aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-white">
               {label}
-              {alerts && <span className="badge" role="status" aria-label={badgeLabel}>{total ?? '—'}</span>}
+              {alerts && <span className="min-w-5 rounded-full bg-white px-1.5 text-center text-xs leading-5 text-navy tabular-nums" role="status" aria-label={badgeLabel}>{total ?? '—'}</span>}
             </a>;
           })}
         </nav>
-        <div className="account">
-          <div className="account-info"><strong>{identity.email}</strong><span>{manager ? 'Manager' : 'Technician'}</span></div>
-          <button className="secondary" type="button" onClick={onSignOut} disabled={signingOut}>{signingOut ? 'Signing out…' : 'Sign out'}</button>
+        <div className="mt-0 grid gap-3 border-t border-navy-raised px-3 pt-4 md:mt-auto">
+          <div className="grid gap-1 text-[0.8125rem] leading-snug">
+            <strong className="wrap-break-word">{identity.email}</strong>
+            <span className="text-[#9fb3c8]">{manager ? 'Manager' : 'Technician'}</span>
+          </div>
+          <button className="border-[#3d5a78] bg-transparent text-white hover:bg-navy-raised" type="button" onClick={onSignOut} disabled={signingOut}>{signingOut ? 'Signing out…' : 'Sign out'}</button>
         </div>
       </aside>
-      <main className="page">
+      <main className="m-3 min-w-0 md:m-5">
           {message && <p className="problem" role="alert">{message}</p>}
-          <h1 ref={heading} tabIndex={-1}>{route.label}</h1>
+          <h1 ref={heading} tabIndex={-1} className="mb-4 text-ink">{route.label}</h1>
           {manager && route.hash === '#/vehicles'
             ? <Fleet id={vehicleId} onExpire={() => onExpire(identity)} onFleetChanged={() => setActivity((value) => value + 1)} />
             : onAlerts
