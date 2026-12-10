@@ -679,3 +679,13 @@ Hermes deployed the current snapshot on the Oracle VM without changing applicati
 I ran lint, typecheck, build, four smoke tests, 55 MongoDB tests, and the both-role Playwright journey against a clean Git snapshot. The first run shared the working directory with a dependency install and lost a MongoDB module during one integration test. The isolated run passed.
 
 I found that the app container's initial MongoDB URI pointed at its own loopback interface. Hermes corrected the URI to use the Compose MongoDB service and the runtime account's authentication database. I independently verified the public readiness endpoint, secure session cookies, manager dashboard access, technician vehicle denial, and one complete service lifecycle. I archived the smoke-test vehicle afterward. An initial HTTPS connection timed out. The successful readiness response took about 1.5 seconds.
+
+## Split hosting — Vercel, Oracle, and Atlas
+
+### Prompt
+
+> Prepare parallel no-Docker hosting per /home/radical/.local/state/fleet-maintenance/split-hosting-context.md. Add a Vercel same-origin API rewrite, isolated Oracle systemd deployment and Atlas least-privilege provisioning steps. Verify the local build and leave the current demo untouched.
+
+### Hermes implementation
+
+Hermes added `vercel.json`, `deploy/split/fleet-api.service`, and `deploy/split/README.md`. The rewrite sends `/api/v1/:path*` to Funnel port 10000, which was allowed and unused. The live demo remains on port 8443. The systemd unit uses account `fleet-split`, directory `/opt/fleet-split`, and `127.0.0.1:3011`. Atlas steps require a fresh database, the custom `fleetRuntime` role, a separate migration principal, and allowlist `84.235.252.145/32`. No provider was logged into, no unit was installed, and Funnel was not changed. `node --test scripts/split-hosting.test.mjs` and `npm run build` passed. Graphify 0.9.54 refreshed the local AST graph to 1,016 nodes, 1,911 edges, and 77 communities.

@@ -1,0 +1,21 @@
+[Unit]
+Description=Fleet Maintenance API (split host, loopback only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=fleet-split
+Group=fleet-split
+WorkingDirectory=/opt/fleet-split
+EnvironmentFile=/opt/fleet-split/secrets/api.env
+Environment=HOST=127.0.0.1
+Environment=PORT=3011
+ExecStart=/opt/fleet-split/.node/bin/node apps/api/dist/server.js
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

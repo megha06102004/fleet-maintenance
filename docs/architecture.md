@@ -236,6 +236,8 @@ The local rehearsal used a disposable `fleet_demo_<32 hex>` database on the auth
 
 The observed host is the Oracle VM, not Atlas. MongoDB 8.0.38 runs as a private authenticated replica set on the Compose network. Its port is not published. The app container uses `mongo:27017` and `authSource=fleet_demo`. Express serves the React build on loopback port 3010, and Tailscale Funnel proxies only that port to `https://undergod.taile60cea.ts.net:8443`. Funnel was already allowed on 443, 8443, and 10000, so no tailnet policy or DNS change was made. Public readiness returned `{"status":"ready"}`. Both seeded roles signed in through that origin. Existing VM listeners were left running. One disk is the durability limit.
 
+A parallel no-Docker layout is prepared in [deploy/split/README.md](../deploy/split/README.md) and is not installed. Vercel would serve the React build and rewrite `/api/v1/:path*` to Funnel port 10000. Oracle would run the API under systemd on `127.0.0.1:3011`. Atlas would use a fresh `fleet_demo` database, the custom `fleetRuntime` role, and the VM address `84.235.252.145/32`. The live 8443 demo is unchanged.
+
 ## Completing a service
 
 1. The technician opens an assigned In Service record from the queue. The form sends the UTC completion time and odometer to `POST /api/v1/service-records/:id/complete` with the same-origin request header.
