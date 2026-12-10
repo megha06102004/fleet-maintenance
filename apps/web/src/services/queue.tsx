@@ -8,6 +8,7 @@ import {
 import type { Assignment, ServiceRecord, ServiceStatus, TechnicianOption, TimelineEvent, VehicleOption } from './api';
 import type { QueueQuery as HashQuery } from './hash';
 import { canonicalHash, listPath, maxPage, parseServiceHash, rawHash, recordHash, writeHash } from './hash';
+import { LoadingSkeleton } from '../skeleton';
 import './queue.css';
 
 const statusLabel: Record<ServiceStatus, string> = { due: 'Due', booked: 'Booked', in_service: 'In service', completed: 'Completed' };
@@ -19,8 +20,8 @@ function When({ at }: { at?: string }) {
   return <time dateTime={at}>{dates.format(new Date(at))} UTC</time>;
 }
 
-function ReadState({ loading, error, retry, label }: { loading: boolean; error?: string; retry: () => void; label: string }) {
-  if (loading) return <p role="status">Loading {label}…</p>;
+function ReadState({ loading, error, retry, label, data }: { loading: boolean; error?: string; retry: () => void; label: string; data?: unknown }) {
+  if (loading && data === undefined) return <LoadingSkeleton label={label} />;
   return error ? <div><p className="problem" role="alert">{error}</p><button type="button" className="secondary" onClick={retry}>Retry</button></div> : null;
 }
 

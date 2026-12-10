@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { request } from '../session';
+import { readCache, writeCache } from '../read-cache';
 
 export const vehiclesPath = '/api/v1/vehicles';
 export const vehicleHash = '#/vehicles';
@@ -55,10 +56,13 @@ export function useFleetRead<T>(path: string | null, revision: number, onExpired
         const response = await request(path, run.signal);
         if (run.signal.aborted) return;
         const data = await readResponse<T>(response, () => expired());
-        if (!run.signal.aborted) setResult({ path, revision, attempt, data, dataRevision: revision });
+        if (!run.signal.aborted) {
+          writeCache(path, data);
+          setResult({ path, revision, attempt, data, dataRevision: revision });
+        }
       } catch (error) {
         if (!run.signal.aborted) setResult((previous) => ({
-          path, revision, attempt, data: previous?.path === path ? previous.data : undefined,
+          path, revision, attempt, data: previous?.path === path ? previous.data : readCache<T>(path),
           dataRevision: previous?.path === path ? previous.dataRevision : undefined,
           error: error instanceof FleetError ? error.message : 'Could not load this data. Try again.',
         }));
@@ -67,8 +71,10 @@ export function useFleetRead<T>(path: string | null, revision: number, onExpired
     return () => run.abort();
   }, [path, revision, attempt]);
   const matching = result?.path === path ? result : undefined;
-  const loading = !!path && (matching?.revision !== revision || matching.attempt !== attempt);
-  return { data: matching?.data, dataRevision: matching?.dataRevision, loading, error: loading ? undefined : matching?.error, retry: () => retry((n) => n + 1) };
+  const settled = matching?.revision === revision && matching.attempt === attempt;
+  const data = settled ? matching?.data : matching?.data ?? (path ? readCache<T>(path) : undefined);
+  const loading = !!path && !settled && data === undefined;
+  return { data, dataRevision: matching?.dataRevision, loading, error: settled ? matching?.error : undefined, retry: () => retry((n) => n + 1) };
 }
 
 export function useFleetWrite(onExpired: () => void) {

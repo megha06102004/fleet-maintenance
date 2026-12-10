@@ -108,15 +108,9 @@ export function Shell({ identity, signingOut, message, onSignOut, onExpire, onRe
 
   return (
     <div className="app">
-      <header className="topbar">
+      <aside className="sidebar">
         <div className="brand">Fleet Maintenance</div>
-        <div className="account">
-          <div className="account-info"><strong>{identity.email}</strong><span>{manager ? 'Manager' : 'Technician'}</span></div>
-          <button className="secondary" type="button" onClick={onSignOut} disabled={signingOut}>{signingOut ? 'Signing out…' : 'Sign out'}</button>
-        </div>
-      </header>
-      <div className="workspace">
-        <nav aria-label="Fleet navigation">
+        <nav className="side-tabs" aria-label="Fleet navigation">
           {routes.map(({ hash: href, label }) => {
             const alerts = href === '#/alerts';
             const total = signingOut ? null : badge;
@@ -128,7 +122,12 @@ export function Shell({ identity, signingOut, message, onSignOut, onExpire, onRe
             </a>;
           })}
         </nav>
-        <main className="page">
+        <div className="account">
+          <div className="account-info"><strong>{identity.email}</strong><span>{manager ? 'Manager' : 'Technician'}</span></div>
+          <button className="secondary" type="button" onClick={onSignOut} disabled={signingOut}>{signingOut ? 'Signing out…' : 'Sign out'}</button>
+        </div>
+      </aside>
+      <main className="page">
           {message && <p className="problem" role="alert">{message}</p>}
           <h1 ref={heading} tabIndex={-1}>{route.label}</h1>
           {manager && route.hash === '#/vehicles'
@@ -141,7 +140,6 @@ export function Shell({ identity, signingOut, message, onSignOut, onExpire, onRe
               ? <Dashboard nav={nav} onExpire={() => onExpire(identity)} />
               : <p>This screen is not available in this version.</p>}
         </main>
-      </div>
     </div>
   );
 }

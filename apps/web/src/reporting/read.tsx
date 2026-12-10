@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { request } from '../session';
+import { LoadingSkeleton } from '../skeleton';
+import { readCache, writeCache } from '../read-cache';
 
 const instant = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
 const dates = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
@@ -21,8 +23,8 @@ export function count(value: unknown) {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
 }
 
-export function ReadState({ loading, error, retry, label }: { loading: boolean; error?: string; retry: () => void; label: string }) {
-  if (loading) return <p role="status">Loading {label}…</p>;
+export function ReadState({ loading, error, retry, label, data }: { loading: boolean; error?: string; retry: () => void; label: string; data?: unknown }) {
+  if (loading && data === undefined) return <LoadingSkeleton label={label} />;
   return error ? <div><p className="problem" role="alert">{error}</p><button type="button" className="secondary" onClick={retry}>Retry</button></div> : null;
 }
 
@@ -48,6 +50,7 @@ export function useReportRead<T>(path: string | null, revision: number, onExpire
           setResult({ path, revision, attempt, error: 'Could not load this data. Try again.' });
           return;
         }
+        writeCache(path, data);
         setResult({ path, revision, attempt, data });
       } catch (error) {
         if (run.signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) return;
@@ -57,8 +60,10 @@ export function useReportRead<T>(path: string | null, revision: number, onExpire
     return () => run.abort();
   }, [path, revision, attempt, accept]);
   const matching = result?.path === path ? result : undefined;
-  const loading = !!path && (matching?.revision !== revision || matching.attempt !== attempt);
+  const settled = matching?.revision === revision && matching.attempt === attempt;
+  const data = settled ? matching?.data : matching?.data ?? (path ? readCache<T>(path) : undefined);
+  const loading = !!path && !settled && data === undefined;
   return {
-    data: matching?.data, loading, error: loading ? undefined : matching?.error, retry: () => retry((value) => value + 1),
+    data, loading, error: settled ? matching?.error : undefined, retry: () => retry((value) => value + 1),
   };
 }

@@ -1,6 +1,6 @@
 .report { min-width: 0; }
-.report h2, .report h3 { font-size: 1rem; font-weight: 620; margin-bottom: var(--space-3); }
-.report-section { margin-top: var(--space-5); padding-top: var(--space-5); border-top: 1px solid var(--line); }
+.report h2, .report h3 { font-size: 1rem; font-weight: 620; margin: 0; }
+.report-section { display: grid; gap: var(--space-3); margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--line); }
 .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--space-3); }
 .report-pager { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .metrics div, .report-card { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); padding: var(--space-3) var(--space-4); }

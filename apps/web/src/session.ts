@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { clearReadCache } from './read-cache';
 
 export type Identity = { id: string; email: string; role: 'manager' | 'technician' };
 type Session =
@@ -115,6 +116,7 @@ export function useSession() {
       if (run.signal.aborted) return;
       if (response.status !== 204 && response.status !== 401) throw new Error('Logout not confirmed');
       clear();
+      clearReadCache();
       setSession({ kind: 'guest' });
     } catch {
       if (!run.signal.aborted) setSession({ kind: 'signed-in', identity, message: 'Could not sign out. Try signing out again.' });
@@ -126,6 +128,7 @@ export function useSession() {
   function expire(identity: Identity) {
     if (current.current !== identity || action.current) return;
     clear();
+    clearReadCache();
     setSession({ kind: 'guest', message: expired });
   }
 

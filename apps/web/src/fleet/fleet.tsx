@@ -3,6 +3,7 @@ import { cursorQuery, useFleetRead, useFleetWrite, vehicleHash, vehiclesPath } f
 import type { CursorPage, Service, Vehicle } from './api';
 import { OdometerImport } from './odometer-import';
 import { VehicleForm } from './vehicle-form';
+import { LoadingSkeleton } from '../skeleton';
 import './fleet.css';
 
 const numbers = new Intl.NumberFormat();
@@ -10,8 +11,8 @@ const dates = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyl
 const statusLabel = { due: 'Due', booked: 'Booked', in_service: 'In service', completed: 'Completed' };
 type ReadProps = { revision: number; onExpire: () => void };
 
-function ReadState({ loading, error, retry }: { loading: boolean; error?: string; retry: () => void }) {
-  if (loading) return <p role="status">Loading…</p>;
+function ReadState({ loading, error, retry, data }: { loading: boolean; error?: string; retry: () => void; data?: unknown }) {
+  if (loading && data === undefined) return <LoadingSkeleton label="vehicles" />;
   return error ? <div><p className="problem" role="alert">{error}</p><button type="button" className="secondary" onClick={retry}>Retry</button></div> : null;
 }
 

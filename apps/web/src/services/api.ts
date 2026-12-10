@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { request } from '../session';
+import { readCache, writeCache } from '../read-cache';
 
 export const maxReading = Number.MAX_SAFE_INTEGER;
 const objectId = /^[a-f0-9]{24}$/i;
@@ -187,7 +188,10 @@ export function useServiceRead<T>(path: string | null, revision: number, onExpir
         const response = await request(path, run.signal);
         if (run.signal.aborted) return;
         const data = await readJson(response, () => expired(), accept);
-        if (!run.signal.aborted) setResult({ path, revision, attempt, data });
+        if (!run.signal.aborted) {
+          writeCache(path, data);
+          setResult({ path, revision, attempt, data });
+        }
       } catch (error) {
         if (run.signal.aborted) return;
         setResult({
@@ -200,10 +204,12 @@ export function useServiceRead<T>(path: string | null, revision: number, onExpir
     return () => run.abort();
   }, [path, revision, attempt, accept]);
   const matching = result?.path === path ? result : undefined;
-  const loading = !!path && (matching?.revision !== revision || matching.attempt !== attempt);
+  const settled = matching?.revision === revision && matching.attempt === attempt;
+  const data = settled ? matching?.data : matching?.data ?? (path ? readCache<T>(path) : undefined);
+  const loading = !!path && !settled && data === undefined;
   return {
-    data: matching?.data, loading, missing: loading ? false : matching?.missing,
-    error: loading ? undefined : matching?.error, retry: () => retry((value) => value + 1),
+    data, loading, missing: settled ? matching?.missing : false,
+    error: settled ? matching?.error : undefined, retry: () => retry((value) => value + 1),
   };
 }
 
