@@ -245,7 +245,7 @@ The observed host is the Oracle VM, not Atlas. MongoDB 8.0.38 runs as a private 
 
 ## Scope boundaries
 
-The fleet screen, service queue, dashboard, and alerts are connected. Deployment is pending. The modular monolith avoids separate services and speculative caching so the core lifecycle and access rules can be proven first. Record stretch features and any cuts separately from deferred work.
+The fleet screen, service queue, dashboard, and alerts are connected in the deployed Oracle demo. The modular monolith avoids separate services and speculative caching so the core lifecycle and access rules can be proven first. Record stretch features and any cuts separately from deferred work.
 
 ## Demo seed and browser evidence
 
