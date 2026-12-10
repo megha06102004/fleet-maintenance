@@ -49,6 +49,8 @@ The assignment's roughly 12 hours is a sizing guide, not an elapsed measurement.
 | Prisma CLI advisory | Replace `effect@3.20.0` with patched Effect `3.22.1` through the narrowest compatible package change. Do not redeploy staging or the reviewer demo. | Prisma `7.10.1` stays pinned. The root override forces `@prisma/config` to `effect@3.22.1`. `npm audit` reports no vulnerabilities. Generation, a repeat migration deploy, lint, typecheck, build, and all 13 PostgreSQL fixture tests passed. Neon was not used because no account is authenticated. |
 | Neon public staging | Point the existing Vercel and Oracle staging service at Neon Free after the audit fix. Preserve the MongoDB reviewer demo. | The owner applied both migrations twice on the direct TLS URL. `fleet_app` is not in `neon_superuser` and was denied user writes and event updates. The Vercel origin served both roles, a service cycle, and CSV. The 8443 ready endpoint stayed HTTP 200. |
 
+The rows above record each increment in order. The final reviewer deployment uses Neon Free PostgreSQL, Oracle, and Vercel.
+
 ## Actual cuts and deferred work
 
 No time-driven cuts recorded. FM-001 explicitly deferred app scaffolding, framework installation, runtime services, CI, remote changes, and deployment. Stretch goals come after the required goals. Record later cuts, impact and the reason rather than counting deferred work as done.

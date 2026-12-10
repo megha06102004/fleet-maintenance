@@ -1,6 +1,6 @@
 # Schema
 
-The running store is MongoDB. The PostgreSQL baseline at the end is verified and unused by the API and the public demo.
+The public reviewer app runs on Neon PostgreSQL 18. The MongoDB schema and benchmark below describe the earlier release and its retained fallback.
 
 ## Implemented: `users`, `sessions`, `vehicles`, `odometerReadings`, `serviceEvents`, `serviceRecords`, `assignments`, and `alertDismissals`
 
@@ -65,9 +65,9 @@ FM-028 keeps that page in the snapshot. At 100× the coalesced assignment lookup
 
 The independent 100× k6 fixture confirmed both lookup counters with its standard seed. The assignment lookup examined 126,000 keys and documents, and the service-record lookup examined 102,000. Dashboard p95 was 80–85 ms at 1×, and the two 100× dashboard requests returned HTTP 200 with a median of 5.57 seconds.
 
-## PostgreSQL baseline, not the running store
+## PostgreSQL schema used by the reviewer app
 
-Prisma Migrate applied `20261210153000_baseline` and `20261210184500_foundation_checks` to a disposable PostgreSQL 16 loopback database. A second deploy found nothing pending. The API does not select the PostgreSQL store. `createAuthRuntime` still opens MongoDB. A caller can pass the PostgreSQL account store for users and sessions, the fleet store for vehicles, odometer history, and due reconciliation, the work store for service records, assignments, timeline events, booking, start, and completion, and the insight store for search, CSV export, alerts, and dashboard reads. The running process still uses MongoDB unless `FLEET_STORE=postgresql` is set. `createAuthRuntime` does not read `DATABASE_URL`. A caller can pass the PostgreSQL account, fleet, work, and insight stores. The cutover rehearsal creates a separate `fleet_demo_<32 hex>` database and does not change this default.
+Prisma Migrate applied both versioned migrations to the native fixture and to Neon. The Oracle reviewer API selects PostgreSQL with `FLEET_STORE=postgresql`. Prisma serves accounts, fleet and odometer history, service lifecycle and timeline, search, CSV, alerts, and dashboards. The MongoDB fallback uses its original runtime configuration.
 
 Public ids stay `char(24)` lowercase hex. Token hashes stay `char(64)` lowercase hex. Timestamps are `timestamptz(3)` and are written in UTC. Odometer, distance, sequence, and reading values are `bigint` values from 0 through 9007199254740991. `version` and `interval_days` stay integers. Email is stored only after normalization, at 1–254 characters. Make and model are 1–80 nonblank characters. A preventive `cycle_key` is 1–64 characters.
 

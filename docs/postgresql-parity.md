@@ -1,6 +1,6 @@
 # PostgreSQL parity plan
 
-The live MongoDB deployment stays in place until this replacement is independently verified. This increment adds the relational baseline only. It does not change the OpenAPI contract, the React app, or the running demo.
+The reviewer app runs on Neon PostgreSQL through Oracle and Vercel. The original MongoDB deployment remains available for rollback. The sequence below records the migration as it happened.
 
 The database change is a reversal of the Atlas plan. The maintainer knows SQL better than MongoDB and needs to understand and change the schema directly. Prisma Migrate is the versioned SQL path. Atlas provisioning is superseded and must not be applied.
 
@@ -26,7 +26,7 @@ Foreign keys are stricter than MongoDB. Current tests can insert a service row w
 
 Session expiry is not an index. A later increment deletes expired rows. PostgreSQL has no equivalent of `expireAfterSeconds`.
 
-## Ordered increments
+## Migration history
 
 1. Baseline and foundation checks. Relational tables, checks, partial indexes, grants, the unused driver pin, and this plan. No API adapter.
 2. Auth. Map sessions and users without changing cookie, CSRF, or the 24-hex principal id. The store is opt-in. The running process still uses MongoDB.
@@ -47,6 +47,6 @@ Prisma `7.10.1`, `@prisma/client` `7.10.1`, and `@prisma/adapter-pg` `7.10.1` ar
 
 ## Neon compatibility
 
-No Neon account is authenticated, so the baseline was not applied to Neon. Neon documents that the project owner belongs to `neon_superuser`, which has `CREATEROLE` but is not a superuser, and that a role created with SQL does not inherit that membership. The baseline `CREATE ROLE` and table grants are therefore compatible when migration uses the owner on the direct TLS host (`sslmode=require`, hostname without `-pooler`). The runtime connection must be a separate `fleet_app` role. It must also use a direct TLS host, because the application pool sets `TimeZone=UTC` and the pooled host does not keep session state. Oracle staging and the reviewer demo were not changed.
+The release uses a direct Neon connection with certificate verification for both migrations and runtime. The separate `fleet_app` login inherits the table-level runtime grants. The direct connection preserves the session time zone.
 
-That account was authenticated after the audit increment. The owner then applied both migrations on the direct host with `sslmode=verify-full`. The client session used TLS 1.3 and an authorized certificate. `fleet_app` is not a member of `neon_superuser`. The public API uses that role. The pooled hostname is not used.
+After the audit fix, the Neon owner applied both migrations on the direct host with `sslmode=verify-full`. The client session used TLS 1.3 and an authorized certificate. `fleet_app` is not a member of `neon_superuser`. The public API uses that role. The pooled hostname is not used.

@@ -1,6 +1,6 @@
 # Split hosting
 
-This is a parallel deployment. It does not replace the live demo at `https://undergod.taile60cea.ts.net:8443`, the `fleet-fm031` containers, or their data. Funnel port 10000 and `fleet-split-api.service` are the staging path. Do not change the 8443 route or point the live process at PostgreSQL. Atlas provisioning remains rejected.
+The reviewer app runs on Vercel, with the Oracle API behind Funnel port 10000 and Neon PostgreSQL as the database. The original MongoDB deployment at port 8443 remains available for rollback.
 
 ## Vercel
 
