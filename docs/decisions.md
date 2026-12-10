@@ -237,3 +237,9 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** Keep MongoDB as the process default. `createAuthRuntime` does not read `DATABASE_URL`. `npm start` and `npm run dev` open PostgreSQL only when `FLEET_STORE=postgresql` is set with `APP_ORIGIN` and `DATABASE_URL`. Migration, the `fleet_app` login role, and the synthetic seed are separate commands and do not run at startup.
 - **Rejected:** Switching whenever `DATABASE_URL` is present, because tests and the smoke launcher inherit that variable. Also rejected copying the live demo database and changing the public MongoDB deployment.
 - **Why:** The public demo must keep using MongoDB. A disposable demo database proved the role boundary, an idempotent seed, readiness, and the browser journey through both roles. No local MongoDB replica set was listening, so the MongoDB API suite was not rerun.
+
+## Decision 40 — Rehearse cutover only on a disposable database
+
+- **Chose:** Add `db:rehearse:pg` for a fresh `fleet_demo_<32 hex>` database, two migration passes, a `fleet_app_<suffix>` login role, and a synthetic seed. Rollback is unsetting `FLEET_STORE` and restoring the MongoDB settings. `--drop` removes only the rehearsal database and role. The public demo configuration stays on MongoDB.
+- **Rejected:** Pointing the rehearsal at the live database, dropping the live MongoDB service, and treating the shorter PostgreSQL browser journey as full parity.
+- **Why:** The disposable rehearsal proved readiness and the role boundary. The PostgreSQL API and browser checks passed. A disposable MongoDB 8.0.38 replica set passed 57 API checks, and its browser journey passed with the restricted role. Timeline notes, archive and restore, search filters, page 2, and the mobile viewport are still proven only on MongoDB.
