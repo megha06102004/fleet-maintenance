@@ -829,3 +829,11 @@ Commit `22ac093` is running as `fleet-split-api.service` on `127.0.0.1:3011`. Na
 ### Independent staging verification
 
 I checked the Vercel home page and readiness endpoint, then signed in and reloaded in Chrome as both roles. I independently exercised the full service lifecycle through the Vercel API and archived the synthetic vehicle afterward. The MongoDB reviewer readiness endpoint still returned HTTP 200.
+
+### Advisory prompt
+
+> Fix GHSA-7589-6fvf-x4pw in the Prisma dependency graph. Use a compatible patched Effect release and the narrowest package change, regenerate the lockfile, and verify clean npm audits, Prisma generation, migration, API, and browser parity on the native fixture. Check Neon migration and restricted-role compatibility, record evidence and exact prompt, and commit locally. Use /home/radical/.local/state/fleet-maintenance/postgresql-audit-release-context.md.
+
+### Hermes implementation
+
+Prisma `7.10.1` remains the latest stable 7 release and still declares `effect@3.20.0`. Prisma 8 is a release candidate, so it was not used. The root `overrides` entry forces only `@prisma/config` to `effect@3.22.1`, the first patched release. The lockfile change is that package's version, tarball, and integrity. `npm audit` reports no vulnerabilities. `npm ls effect` reports `effect@3.22.1 overridden`. Prisma Client generation succeeded. `prisma migrate deploy` ran twice on the native fixture and found nothing pending. Lint, typecheck, and build passed. The 13 PostgreSQL fixture tests passed together at the default concurrency, including the browser journey, restricted-role startup, and rehearsal cleanup. No Neon account is authenticated, so the migration was not applied to Neon. Neon documents that the owner has `CREATEROLE` through `neon_superuser`, that a SQL-created role does not inherit that membership, and that the pooled host does not keep session state. A Neon migration must use the owner on the direct TLS host. The runtime connection must be a separate `fleet_app` role on a direct TLS host because the pool sets `TimeZone=UTC`. Oracle staging remains commit `22ac093`. The reviewer demo was not changed.

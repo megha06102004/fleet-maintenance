@@ -44,3 +44,7 @@ The PostgreSQL browser journey now covers notes, unassignment, search filters, p
 ## Local verification
 
 Prisma `7.10.1`, `@prisma/client` `7.10.1`, and `@prisma/adapter-pg` `7.10.1` are pinned with `pg` `8.23.1`. `createAuthRuntime` does not import them and still opens MongoDB when a PostgreSQL URL is present. `createPostgresAccounts` imports them and is used only when a caller passes that store. It forces the session time zone to UTC, because a naive timestamp would otherwise be stored 5.5 hours early on this host. The fixture test signed in both roles, rejected a forged origin, revoked one session without removing the other, left an expired session in place, and rejected deletion of a user who still had a session. No auth fixture rows remained. The public MongoDB demo was not changed.
+
+## Neon compatibility
+
+No Neon account is authenticated, so the baseline was not applied to Neon. Neon documents that the project owner belongs to `neon_superuser`, which has `CREATEROLE` but is not a superuser, and that a role created with SQL does not inherit that membership. The baseline `CREATE ROLE` and table grants are therefore compatible when migration uses the owner on the direct TLS host (`sslmode=require`, hostname without `-pooler`). The runtime connection must be a separate `fleet_app` role. It must also use a direct TLS host, because the application pool sets `TimeZone=UTC` and the pooled host does not keep session state. Oracle staging and the reviewer demo were not changed.
