@@ -34,4 +34,27 @@ Store current odometer and the last completed-service baselines on `vehicles` fo
 
 FM-016 adds no stored fields, indexes, or grants. Query mode uses service-record fields and assignment existence checks against the current relationships. FM-017 uses the existing unique normalized registration index and `manual` odometer-reading source, with no new stored fields or grants.
 
-Scoped description search plus filtered totals and sort/paging, followed by dashboard aggregations, are likely pressure points as records/events grow. Test representative 1× and 100× data with `explain("executionStats")` and p95/failure rates. Compare equality–sort–range index candidates, measure keys and documents examined, and consider keyset pagination for deep pages if the UI contract permits. Measure before caching; any cache needs explicit authorization, invalidation, and staleness rules. Verify the service-list sort on the eventual demo dataset because Atlas Free ignores `allowDiskUse`. [Atlas Free cluster limits](https://www.mongodb.com/docs/atlas/reference/free-shared-limitations/)
+Scoped description search plus filtered totals and sort/paging, followed by dashboard aggregations, are likely pressure points as records/events grow. FM-027 measured those paths; the numbers below are a local loopback baseline, not a hosted capacity claim. Compare equality–sort–range index candidates before adding a cache. Any cache still needs explicit authorization, invalidation, and staleness rules. Atlas Free ignores `allowDiskUse`. [Atlas Free cluster limits](https://www.mongodb.com/docs/atlas/reference/free-shared-limitations/)
+
+## FM-027 local read-path baseline
+
+`node apps/api/perf/run.mjs` seeds a fresh `fleet_perf_*` database, migrates it, and serves the API with the provisioned `fleetRuntime` role. Admin credentials are used only to create that database, explain plans, and drop the database, role, and runtime user created by that invocation. k6 2.0.0 sends one VU. Successful workloads use 10 unmeasured warmup iterations and 50 measured iterations, repeated once. The technician list is `GET /api/v1/service-records?page=1&limit=25&status=due&q=brake-pad`. The manager dashboard is `GET /api/v1/dashboard?page=1&limit=5`. Dates are offsets from the run anchor so the eight-week window and the seven-day overdue cutoff stay fixed relative to that run.
+
+At 1× the seed is 100 vehicles and 1,020 service records (1,000 manual plus 20 preventive overdue). At 100× those counts are 10,000 and 102,000. Every 25th manual record is a Due record whose description contains `brake-pad` (4 percent). Half of those are assigned to the measured technician, so the scoped match is 2 percent: 20 of 1,020 at 1× and 2,000 of 102,000 at 100×. The other half are assigned to a second technician, so the manager's unscoped match is twice the technician total. Four technicians share the remaining assignments. Completed records are spread across the eight weeks before the anchor.
+
+The measured anchor was `2026-12-10T07:26:30.713Z` on an Intel i5-7200U, 12 GiB RAM, Node 24.23.0, k6 2.0.0, and MongoDB 8.0.38. One VU called the loopback listener. Parent `K6_ITERATIONS`, `K6_VUS`, and `K6_OUT` were set and did not change the sample size or export metrics. Successful p50/p95 exclude warmup and any failed request; this run had no failed requests.
+
+| Scale | Workload | Measured | Pass p50 ms | Pass p95 ms | HTTP |
+| --- | --- | --- | --- | --- | --- |
+| 1× | technician service list | 50, repeated | 11, 11 | 13, 13 | 200 |
+| 1× | manager dashboard | 50, repeated | 120, 123 | 146, 160 | 200 |
+| 100× | technician service list | 50, repeated | 567, 570 | 641, 697 | 200 |
+| 100× | manager dashboard | 2 diagnostic observations | 10562 | — | 200 |
+
+Both 100× dashboard requests returned 200 under a 180-second client deadline. Their median was 10.6 seconds. This diagnostic pair is too small to estimate p95.
+
+The service-list aggregate collection-scans every record (1,020 then 102,000 documents, 0 keys) and then looks up assignments. The lookup envelope examined 20 then 2,000 documents and keys. A blocking sort follows. That scan, not a hosted SLO, explains the list p95 rising from 13 ms to about 640–697 ms.
+
+Codex independently reran the same matrix. List p95 was 13–16 ms at 1× and 642–694 ms at 100×. At 1× the dashboard p95 was 136–149 ms. Both 100× dashboard requests returned 200, with a 28.2-second median. That variation makes a larger targeted dashboard run useful after query tuning.
+
+Dashboard overdue uses `serviceRecords_preventive_dueAt_id` (20 then 2,000 keys). The technician page starts with a collection scan of the user collection and a lookup whose 1× envelope examined 2,040 keys. Its 100× `executionStats` exceeded the 8-second explain budget and is missing. That subquery remains the first dashboard candidate for targeted profiling. The two diagnostic runs confirm the dashboard slows substantially at 100×. FM-028 should target the description scan and the technician assignment lookup. FM-029 and FM-030 stay conditional until a later measurement shows repeated identical reads dominating after that work.

@@ -169,3 +169,9 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** Leave `GET /api/v1/health` as a process check. Add `GET /api/v1/ready` as a 1500 ms primary ping on the existing runtime role, cancelled by the response closing before it finishes or by that deadline.
 - **Rejected:** Treating `IncomingMessage` close as a client disconnect, changing the application-wide socket timeout, or reporting ready from a cached probe.
 - **Why:** A completed request body also closes the incoming message. Readiness has to finish for that request, while a disconnected response or a stalled primary must not hold the check open. Driver 7.10's command options expose `AbortSignal`, not `maxTimeMS`.
+
+## Decision 29 — Measure the read path before tuning it
+
+- **Chose:** Record loopback k6 latency and the emitted aggregate plans before adding an index or a cache. Keep successful percentiles separate from failure time. Cap the 100× dashboard at two observations and each explain at 8 seconds.
+- **Rejected:** Treating a client timeout as p95, cleaning every `fleet_perf_*` database, or adding a cache because the 100× list is slower.
+- **Why:** The service list collection-scans the records and then sorts. The technician lookup is the dashboard stage whose 100× plan did not finish inside the explain budget. FM-028 can target those plans. FM-029 and FM-030 wait until a later measurement shows repeated identical reads dominating after that work.

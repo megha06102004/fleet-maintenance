@@ -31,4 +31,14 @@ export default defineConfig([
     files: workspaces.map((dir) => `${dir}/**/*.jsx`),
     languageOptions: { parserOptions: { ecmaFeatures: { jsx: true } } },
   },
+  {
+    files: ['apps/api/perf/**/*.k6.js'],
+    languageOptions: {
+      sourceType: 'module',
+      globals: {
+        __ENV: 'readonly',
+        open: 'readonly',
+      },
+    },
+  },
 ]);

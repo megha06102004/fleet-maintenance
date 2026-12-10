@@ -581,3 +581,37 @@ I ran a locked install, lint, typecheck, build, four smoke checks, 55 MongoDB te
 ### What I corrected and how
 
 I asked Hermes to use the response close event to cancel readiness. The incoming request close event also fires when Node finishes reading a request, so it can cancel a valid probe. The mounted regression verified that a fully consumed request still receives its readiness response. My independent disconnect fixture initially failed at app startup because it lacked the collection method used by the auth router. I supplied that method and reran the check. The Chrome regression exposed ordinary browser navigation logging at error severity. I asked Hermes to record those closes at info and reserve error for a sent 5xx. I checked both levels in the final regression.
+
+## FM-027 — Read-path baselines
+
+### Prompt
+
+> Benchmark the authenticated service-list and dashboard read paths with k6 per /home/radical/.local/state/fleet-maintenance/FM-027-context.md. Capture per-workload p95, failure rate, and MongoDB execution plans at 1× and 100×, then commit the local baseline.
+
+### Review prompts
+
+> Finish FM-027 from the saved benchmark draft. Bound the 100× dashboard failure sample and executionStats, preserve successful latency separately from failure time, and make workload selection and caps effective before documenting and committing the observed baseline.
+
+> Isolate the k6 subprocess environment. Pass only its local benchmark inputs and required process settings so inherited K6 options or output exporters cannot override workload caps or send metrics elsewhere.
+
+> Fix benchmark evidence fidelity. k6 2.0.0 rejects --no-summary. Preserve BSON ObjectIds in captured commands for executionStats and read lookup counters from the stage envelope so the plans reflect the actual scoped aggregation.
+
+> Remove the prefix-wide database cleanup before running the benchmark again. Verify the exact fresh database is empty before setup, clean only resources owned by this invocation even if setup fails, and enforce unique scales plus a one-or-two-pass cap.
+
+> Finish the benchmark fixture ownership guard. Mark the verified fresh database as owned before migration can partially write, and enforce the loopback origin in the k6 entry point. Verify the two guards and amend FM-027 locally.
+
+### Hermes implementation
+
+Hermes added `apps/api/perf/run.mjs` and a capped k6 workload. The child process receives only the benchmark inputs, `PATH`, a scratch `HOME`, and `K6_NO_USAGE_REPORT`. Inherited `K6_ITERATIONS=9999`, `K6_VUS=50`, and `K6_OUT=cloud` did not change the 50-sample runs. The runner marks a verified empty database as owned before migration, then drops only that database, role, and user. k6 rejects any origin other than `http://127.0.0.1` with a numeric port.
+
+On 2026-12-10 the 1× list p95 was 13 ms in both passes and the dashboard p95 was 146 ms and 160 ms, all HTTP 200. At 100× the list p95 was 641 ms and 697 ms. Both diagnostic dashboard requests succeeded. Their sample median was 10,562 ms. The list plan collection-scans 102,000 documents and sorts. The 100× technician-lookup explain exceeded 8 seconds and is missing. That points to FM-028, not a cache. Graphify 0.9.54 refreshed the local AST graph to 980 nodes, 1876 edges, and 63 communities.
+
+### Independent verification
+
+I reran the same 1× and 100× matrix against the restricted MongoDB role. The list p95 was 13–16 ms at 1× and 642–694 ms at 100×. The 1× dashboard p95 was 136–149 ms. Both 100× dashboard requests returned 200, with a median of 28.2 seconds across that pair. The two-request runs show substantial variation and are too small to establish a dashboard p95. I reproduced the list collection scan and blocking sort and the missing 100× technician lookup plan under the eight-second explain limit.
+
+The clean snapshot passed the locked install, lint, typecheck, build, four smoke tests, 55 MongoDB tests, and the Playwright journey. After the final guard changes, I reran lint, proved that an interrupted migration drops only its own partial database, verified that the k6 workload rejects an alternate origin, and completed eight measured 1× requests with the guarded source. I verified that the application, API contract, and lockfile matched the FM-026 baseline.
+
+### What I corrected and how
+
+The first gateway run ended with a benchmark still sampling and no commit. After resuming, I verified that k6 2.0.0 rejects the draft flag, then asked Hermes to preserve BSON values in captured commands and read lookup counters from the enclosing stages. I also found that an early draft deleted one synthetic benchmark database left by the earlier run. Hermes removed the prefix-wide cleanup. I verified that a separately owned benchmark database survives a later failed run while that run cleans its own incomplete setup.
