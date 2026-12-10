@@ -7,13 +7,13 @@ import { problem } from '../auth/problem.ts';
 import type { AuthDependencies } from '../auth/runtime.ts';
 import { allows, serviceScope } from '../authz/policy.ts';
 import { jsonInputError, parseJson, requireJson } from '../http-json.ts';
-import { assignTechnician, editAssignedDescription, listAssignments, listScopedServiceRecords, publicAssignment, readVisibleServiceRecord, unassignTechnician } from './assignments.ts';
+import { mongoWork } from './work.ts';
+import { publicAssignment } from './assignments.ts';
 import { transitionServiceRecord } from './lifecycle.ts';
 import { bookingInput, completionInput, createServiceRecord, editServiceDescription, historyOptions, parseServiceRecordId, serviceListOptions } from './model.ts';
-import { createManualServiceRecord, listVehicleServiceRecords, publicServiceRecord } from './records.ts';
+import { publicServiceRecord } from './records.ts';
 import { searchServiceRecords } from './search.ts';
 import { streamServiceHistory } from './export.ts';
-import { appendNote, readTimeline } from './timeline.ts';
 import { noteInput, parseNoteJson, timelineOptions } from './timeline-input.ts';
 
 function serviceErrors(
@@ -32,6 +32,10 @@ function serviceErrors(
 
 export function createServiceRecordsRouter(deps?: AuthDependencies) {
   const router = express.Router({ caseSensitive: true });
+  const work = () => {
+    if (!deps) throw new Error('Service storage is unavailable');
+    return deps.work ?? mongoWork(deps.db);
+  };
   const write = [withPrincipal(deps, (principal, _req, res, next) => {
     if (!allows(principal, 'service:create')) return problem(res, 'FORBIDDEN');
     next();
@@ -42,7 +46,7 @@ export function createServiceRecordsRouter(deps?: AuthDependencies) {
     if (!deps) throw new Error('Service storage is unavailable');
     const recordId = new ObjectId();
     const at = new Date();
-    const result = await createManualServiceRecord(deps.db, {
+    const result = await work().createManualRecord({
       recordId,
       vehicleId: new ObjectId(input.data.vehicleId),
       description: input.data.description,
@@ -64,7 +68,7 @@ export function createServiceRecordsRouter(deps?: AuthDependencies) {
       return;
     }
     const { options } = list;
-    const rows = await listScopedServiceRecords(deps.db, scope, options);
+    const rows = await work().listScoped(scope, options);
     const items = rows.slice(0, options.limit).map(publicServiceRecord);
     response.json({ items, nextCursor: rows.length > options.limit ? items.at(-1)?.id ?? null : null });
   }));
@@ -75,7 +79,7 @@ export function createServiceRecordsRouter(deps?: AuthDependencies) {
     const options = historyOptions(request.url);
     if (!options) return problem(response, 'INVALID_SERVICE_QUERY');
     if (!deps) throw new Error('Service storage is unavailable');
-    const rows = await listAssignments(deps.db, id, options);
+    const rows = await work().listAssignments(id, options);
     if (!rows) return problem(response, 'SERVICE_NOT_FOUND');
     const items = rows.slice(0, options.limit).map(publicAssignment);
     response.json({ items, nextCursor: rows.length > options.limit ? items.at(-1)?.technicianId ?? null : null });
@@ -90,7 +94,7 @@ export function createServiceRecordsRouter(deps?: AuthDependencies) {
     if (!id) return problem(response, 'INVALID_SERVICE_ID');
     if (!technicianId) return problem(response, 'INVALID_TECHNICIAN_ID');
     if (!deps) throw new Error('Service storage is unavailable');
-    const result = await assignTechnician(deps.db, {
+    const result = await work().assign({
       serviceRecordId: id, technicianId, actorId: authenticatedPrincipal(response).id,
     });
     if (result?.kind === 'missing-record') return problem(response, 'SERVICE_NOT_FOUND');
@@ -103,7 +107,7 @@ export function createServiceRecordsRouter(deps?: AuthDependencies) {
     if (!id) return problem(response, 'INVALID_SERVICE_ID');
     if (!technicianId) return problem(response, 'INVALID_TECHNICIAN_ID');
     if (!deps) throw new Error('Service storage is unavailable');
-    const result = await unassignTechnician(deps.db, {
+    const result = await work().unassign({
       serviceRecordId: id, technicianId, actorId: authenticatedPrincipal(response).id,
     });
     if (result?.kind === 'missing-record') return problem(response, 'SERVICE_NOT_FOUND');
@@ -122,7 +126,7 @@ export function createServiceRecordsRouter(deps?: AuthDependencies) {
     const options = timelineOptions(request.url);
     if (!options) return problem(response, 'INVALID_TIMELINE_QUERY');
     if (!deps) throw new Error('Service storage is unavailable');
-    const page = await readTimeline(deps.db, id, scope, options);
+    const page = await work().readTimeline(id, scope, options);
     if (!page) return problem(response, 'SERVICE_NOT_FOUND');
     response.json(page);
   }));
@@ -145,7 +149,7 @@ export function createServiceRecordsRouter(deps?: AuthDependencies) {
     const input = noteInput.safeParse(request.body);
     if (!input.success) return problem(response, 'INVALID_NOTE');
     if (!deps) throw new Error('Service storage is unavailable');
-    const event = await appendNote(deps.db, id, scope, principal.id, input.data.text);
+    const event = await work().appendNote(id, scope, principal.id, input.data.text);
     if (!event) return problem(response, 'SERVICE_NOT_FOUND');
     response.status(201).json(event);
   }, noteErrors);
@@ -155,7 +159,7 @@ export function createServiceRecordsRouter(deps?: AuthDependencies) {
     if (!deps) throw new Error('Service storage is unavailable');
     const id = parseServiceRecordId(request.params.id);
     if (!id) return problem(response, 'INVALID_SERVICE_ID');
-    const row = await readVisibleServiceRecord(deps.db, id, scope);
+    const row = await work().readVisible(id, scope);
     if (!row) return problem(response, 'SERVICE_NOT_FOUND');
     response.json(publicServiceRecord(row));
   }));
@@ -168,7 +172,7 @@ export function createServiceRecordsRouter(deps?: AuthDependencies) {
     const id = parseServiceRecordId(request.params.id);
     if (!id) return problem(response, 'INVALID_SERVICE_ID');
     if (!deps) throw new Error('Service storage is unavailable');
-    const result = await editAssignedDescription(deps.db, {
+    const result = await work().editDescription({
       serviceRecordId: id,
       technicianId: authenticatedPrincipal(response).id,
       description: input.data.description,
@@ -236,7 +240,7 @@ export function createVehicleHistoryRouter(deps?: AuthDependencies) {
     const options = historyOptions(request.url);
     if (!options) return problem(response, 'INVALID_SERVICE_QUERY');
     if (!deps) throw new Error('Service storage is unavailable');
-    const rows = await listVehicleServiceRecords(deps.db, vehicleId, options);
+    const rows = await (deps.work ?? mongoWork(deps.db)).listVehicleRecords(vehicleId, options);
     if (!rows) return problem(response, 'VEHICLE_NOT_FOUND');
     const page = rows.slice(0, options.limit).map(publicServiceRecord);
     response.json({ items: page, nextCursor: rows.length > options.limit ? page.at(-1)?.id ?? null : null });

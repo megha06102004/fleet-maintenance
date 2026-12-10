@@ -727,3 +727,17 @@ Login, session lookup, and logout go through an account store. The MongoDB imple
 ### Hermes implementation
 
 Vehicle list, detail, create, edit, archive, and odometer history go through a fleet store. The MongoDB implementation remains the default and still calls the previous queries, including preventive due reconciliation. `createAuthRuntime` does not select the PostgreSQL store. The Prisma store locks the vehicle row and writes a higher reading with its history in one transaction. It does not create due records. The fixture test proved manager authorization, 24-hex ids, cursor pages, idempotent archive, a registration race, and concurrent increases that finished at 40. A missing actor rolled the vehicle and reading writes back. No fixture rows remained. No local MongoDB replica set was listening, so the existing MongoDB vehicle suite was not rerun. Graphify 0.9.54 refreshed the local AST graph to 1,086 nodes, 2,037 edges, and 77 communities. The public demo was not changed.
+
+### Service prompt
+
+> Migrate service-record storage, assignments, and timeline events to Prisma/PostgreSQL per /home/radical/.local/state/fleet-maintenance/postgresql-prisma-context.md. Preserve assignment scope, unique technician-record pairs, stable history pagination, and append-only event semantics. Keep lifecycle transitions and the live MongoDB demo unchanged; add focused PostgreSQL parity tests, update the prompt log, and commit locally.
+
+### Hermes implementation
+
+Manual service records, assignments, and timeline events go through a work store. The MongoDB implementation remains the default. `createAuthRuntime` does not select PostgreSQL. Booking, start, and completion still call the MongoDB lifecycle functions. The fixture test proved technician scope, one assignment pair under a concurrent assign, newest-first history, sequence cursors, and an unchanged created event after unassign and a note. A missing actor rolled the record and event back. A booking request still used the MongoDB path and returned 500. No fixture rows remained. Graphify 0.9.54 refreshed the local AST graph to 1,119 nodes, 2,092 edges, and 82 communities. The public demo was not changed.
+
+### Lint fix
+
+> Fix the lint error in apps/api/test/services-postgres.test.mjs by removing or using the unused other variable. Then rerun lint, typecheck, and the PostgreSQL service test against the local fixture. Update the prompt log with the result and amend the current commit. Keep this change scoped to the service-store increment.
+
+The unused second-technician login was removed. That account is still inserted and used for the concurrent assignment. `npm run lint` and `npm run typecheck` passed. The PostgreSQL service test passed again. Booking still returned 500 because lifecycle remains on MongoDB.

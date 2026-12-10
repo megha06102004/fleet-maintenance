@@ -67,7 +67,7 @@ The independent 100× k6 fixture confirmed both lookup counters with its standar
 
 ## PostgreSQL baseline, not the running store
 
-Prisma Migrate applied `20261210153000_baseline` and `20261210184500_foundation_checks` to a disposable PostgreSQL 16 loopback database. A second deploy found nothing pending. The API does not select the PostgreSQL store. `createAuthRuntime` still opens MongoDB. A caller can pass the PostgreSQL account store for users and sessions, and the PostgreSQL fleet store for vehicles and odometer history.
+Prisma Migrate applied `20261210153000_baseline` and `20261210184500_foundation_checks` to a disposable PostgreSQL 16 loopback database. A second deploy found nothing pending. The API does not select the PostgreSQL store. `createAuthRuntime` still opens MongoDB. A caller can pass the PostgreSQL account store for users and sessions, the fleet store for vehicles and odometer history, and the work store for service records, assignments, and timeline events. Lifecycle transitions still use MongoDB.
 
 Public ids stay `char(24)` lowercase hex. Token hashes stay `char(64)` lowercase hex. Timestamps are `timestamptz(3)` and are written in UTC. Odometer, distance, sequence, and reading values are `bigint` values from 0 through 9007199254740991. `version` and `interval_days` stay integers. Email is stored only after normalization, at 1–254 characters. Make and model are 1–80 nonblank characters. A preventive `cycle_key` is 1–64 characters.
 
