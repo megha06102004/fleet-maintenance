@@ -849,3 +849,48 @@ The API workspace typecheck script is now `prisma generate && tsc --noEmit`. A s
 ### Independent release verification
 
 I verified both npm audit modes reported zero vulnerabilities. The first clean checkout caught that typecheck needed Prisma Client generation. After Hermes fixed the typecheck command, a second locked install passed lint, typecheck, build, four smoke tests and all 13 PostgreSQL checks together. I verified the Oracle server's API package and lockfile matched that checkout. I confirmed the Neon runtime role uses TLS and has neither Neon admin membership nor permission to create users or edit service events. Both demo roles signed in and survived a reload in Chrome. My first CSV test read the counts from the wrong response field. I fixed the test to read the documented top-level counters and verified the live service cycle, CSV row results, and streamed export. The reviewer credentials matched the real seed, and the previous MongoDB demo returned HTTP 200.
+
+## Interactive UI follow-ups
+
+These prompts were given in the live Hermes session after the Neon cutover. They were not written here when the work was done. They are recorded now, verbatim, in the order they were sent. The outcomes are what that session committed and deployed. This is not a separate Codex review.
+
+### Prompt
+
+> now the ui looks very basic like and not good at all like the gaps are uneven, the ui is not responsive and the ui feels like ai like . i want you to use @url:`https://coss.com/ui` to redesign the ui of my complete website and also use @url:`https://github.com/nutlope/hallmark` as well to remove ai slop like things and also like see which features can be better designed and like fix my website to look professional aand clean . it lookss very basic currently
+
+### Prompt
+
+> allright i have submitted the url and github now
+
+### Prompt
+
+> its saying email or password is incorrect when i am trying to sign in
+
+### Prompt
+
+> ok first push now then instead of top navbar make the pages as tab layout with a sidebar and there are still some gap issues and all so fix that and add ssome loading skeleton and like little caching to make it more professional and think of more things like this that we can add
+
+### Prompt
+
+> see the text feels congested still now as well , use some ui skills from online or search online properly and improve the text ui to make it look professional. and then also the side bar looks very much ai like so use the component library i suggested for all the components and for coloring you can use blue shades of color, search online that which color is used for corporate or professsional apps and then do that and improve the ui much better and also like some pages feels little empty sometims . add charts and like think of more features we can add to further improve the app and overall user experience
+
+### Prompt
+
+> can you use tailwind as well why are we not using it
+
+### Prompt
+
+> signout page and other things are also overflowing and i told you to add different charts as well like pie chart and other graphs and all to make app look more professional , fix everything
+
+### Prompt
+
+> make the sidebar fixed its scrolling when i am scrolling tab view .
+
+### Prompt
+
+> improve this ui . use a timeline component and improve notes ui
+
+### What was produced
+
+The interface commits on `main` are `6aef7cf`, `b39717b`, `1b16b51`, `faf16ca`, `8728ea9`, `39bc6cd`, and `c5b7243`. Navigation is a navy sidebar of page links, pinned to the viewport on a wide screen and stacked above the page on a narrow one. Interactive blue is `#0f62fe`. Tailwind 4.3.5 is installed in the web workspace. The dashboard donut, line, and columns use only counts that page already loaded. The service timeline is a vertical rail with labeled rows. The note field is full width, with the character count and Add note under it. Those names were left as the tests use them. Each of those UI commits was deployed to `https://fleet-maintenance-pg-staging.vercel.app`. The prompt-log omission itself was not caught until the next message asked whether the prompts were being saved.
+
