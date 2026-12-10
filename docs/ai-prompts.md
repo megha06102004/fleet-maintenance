@@ -615,3 +615,31 @@ The clean snapshot passed the locked install, lint, typecheck, build, four smoke
 ### What I corrected and how
 
 The first gateway run ended with a benchmark still sampling and no commit. After resuming, I verified that k6 2.0.0 rejects the draft flag, then asked Hermes to preserve BSON values in captured commands and read lookup counters from the enclosing stages. I also found that an early draft deleted one synthetic benchmark database left by the earlier run. Hermes removed the prefix-wide cleanup. I verified that a separately owned benchmark database survives a later failed run while that run cleans its own incomplete setup.
+
+## FM-028 — Technician assignment rollup
+
+### Prompt
+
+> Tune the measured dashboard assignment rollup per /home/radical/.local/state/fleet-maintenance/FM-028-context.md. Compare executionStats and the 1×/100× k6 baseline while preserving snapshot, role scope and pagination, then commit locally.
+
+### Review prompts
+
+> Replace the in-Node ranking draft with bounded MongoDB pagination inside the existing snapshot. Compare the technician-rooted equality lookup against the baseline or another bounded shape, and keep the baseline if executionStats and latency do not justify the change.
+
+> Reject array-based rollups: consecutive equality lookups can hit MongoDB's per-lookup memory limit for a heavily assigned technician. Verify a coalesced $lookup/$unwind plus $group with bounded facets, or retain the baseline, and describe index use from executionStats.
+
+### Hermes implementation
+
+Hermes streams each technician's assignments through a coalesced lookup and unwind, probes the service record by `_id`, then groups, sorts, and limits the page in the snapshot. The array form was faster but can buffer every assignment for one technician. `$unionWith` cannot run in that transaction. No index or grant was added.
+
+At 100× the coalesced assignment lookup's `executionStats` name `assignments_technician_record` (127,001 keys and documents) and the service-record probe names `_id_` (102,000 keys and documents). The users cursor is still a collection scan. That page took 4,487 ms against 8,713 ms for the pipeline lookup, and the pages matched, including a zero-count technician and a dangling assignment. The k6 anchor was `2026-12-10T08:14:59.438Z`. Dashboard p50/p95 was 69/86 ms and 68/85 ms at 1×, all HTTP 200. The two 100× diagnostic requests were HTTP 200, with p50 5,593 ms and p95 5,623 ms. That pair is still too small for a stable p95. The executed users stages are a collection scan, two lookups, group, sort, and facet. Graphify 0.9.54 refreshed the local AST graph to 989 nodes, 1,885 edges, and 67 communities.
+
+### Independent verification
+
+I reran the 1× and 100× workloads from the exact committed source with the restricted MongoDB role. Dashboard p95 was 85 ms and 80 ms at 1×, compared with my FM-027 range of 136–149 ms. Both 100× dashboard requests returned HTTP 200, with a 5.57-second median. The earlier pair had a 28.2-second median and the worker's baseline pair had a 10.6-second median. These small samples establish local observations. The 100× users plan completed inside the eight-second cap. I captured the actual dashboard command and verified on a separate 100× fixture that its assignment lookup included the unwind and that both lookups used the reported indexes. The 100× service list still examined all 102,000 rows and used a blocking sort.
+
+The snapshot passed the locked install, lint, typecheck, build, four smoke tests, 55 MongoDB tests, and the Playwright journey for both roles. I compared the complete baseline and tuned responses on the same MongoDB fixture for pages one, two, and a page beyond the end. The responses matched with shared assignments, missing service records, non-technician or missing users, a zero-count technician, and tied counts. Graphify 0.9.54 re-extracted the local code graph and confirmed that the reviewed source had the same topology as the worker's refresh.
+
+### What I corrected and how
+
+I found that the first draft fetched and ranked the entire technician population in Node. I asked Hermes to keep ranking and pagination in MongoDB. The second draft did that but accumulated all of a technician's assignments and record documents in lookup arrays. I asked Hermes to test a coalesced unwind so MongoDB could stream the assignments at high fan-out. Hermes measured the coalesced form against the original, then kept it after it returned matching pages and improved the bounded local benchmark.

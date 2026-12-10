@@ -54,16 +54,14 @@ export async function readDashboard(db: Db, now: Date, graceDays: number, { page
     const technicians = await users.aggregate<{ items: { _id: ObjectId; email: string; count: number }[]; totals: { total: number }[] }>([
       { $match: { role: 'technician' } },
       { $project: { email: '$emailNormalized' } },
-      { $lookup: {
-        from: 'assignments', localField: '_id', foreignField: 'technicianId', as: 'assignmentCount',
-        pipeline: [
-          // The unique pair index guarantees one assignment per technician and service record.
-          { $lookup: { from: 'serviceRecords', localField: 'serviceRecordId', foreignField: '_id', as: 'record', pipeline: [{ $project: { _id: 1 } }] } },
-          { $match: { 'record.0': { $exists: true } } },
-          { $count: 'count' },
-        ],
+      // The following unwind is coalesced into this lookup, so one technician's assignments are streamed rather than buffered.
+      { $lookup: { from: 'assignments', localField: '_id', foreignField: 'technicianId', as: 'assignment' } },
+      { $unwind: { path: '$assignment', preserveNullAndEmptyArrays: true } },
+      { $lookup: { from: 'serviceRecords', localField: 'assignment.serviceRecordId', foreignField: '_id', as: 'record' } },
+      { $group: {
+        _id: '$_id', email: { $first: '$email' },
+        count: { $sum: { $cond: [{ $gt: [{ $size: '$record' }, 0] }, 1, 0] } },
       } },
-      { $project: { email: 1, count: { $ifNull: [{ $first: '$assignmentCount.count' }, 0] } } },
       { $sort: { count: -1, _id: 1 } },
       { $facet: { items: [{ $skip: (page - 1) * limit }, { $limit: limit }], totals: [{ $count: 'total' }] } },
     ], options).next();

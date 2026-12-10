@@ -175,3 +175,9 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** Record loopback k6 latency and the emitted aggregate plans before adding an index or a cache. Keep successful percentiles separate from failure time. Cap the 100× dashboard at two observations and each explain at 8 seconds.
 - **Rejected:** Treating a client timeout as p95, cleaning every `fleet_perf_*` database, or adding a cache because the 100× list is slower.
 - **Why:** The service list collection-scans the records and then sorts. The technician lookup is the dashboard stage whose 100× plan did not finish inside the explain budget. FM-028 can target those plans. FM-029 and FM-030 wait until a later measurement shows repeated identical reads dominating after that work.
+
+## Decision 30 — Stream technician counts inside the snapshot
+
+- **Chose:** Keep the dashboard snapshot and bound the technician page with `$sort` and `$facet`. Coalesce the assignment lookup with `$unwind`, then probe each streamed service record and `$group` the counts. The 100× `executionStats` name `assignments_technician_record` and `_id_`.
+- **Rejected:** Buffering every assignment or service record for one technician in a lookup array, ranking the page in application memory, `$unionWith` inside the snapshot, and a new index. The array form was faster but can hit the per-lookup memory limit.
+- **Why:** On the same disposable 100× data, the pipeline page took 8.7 seconds and its explain took 10.2 seconds. The coalesced page took 4.5 seconds and its explain took 5.2 seconds, with the same counts. k6 dashboard p95 fell from 146–160 ms to 85–86 ms at 1×. Both 100× diagnostic requests returned 200, with a 5.6-second median against the earlier 10.6-second median. The description scan is unchanged.
