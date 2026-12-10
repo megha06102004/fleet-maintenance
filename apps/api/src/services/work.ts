@@ -2,6 +2,8 @@ import type { Db, ObjectId, WithId } from 'mongodb';
 import { assignTechnician, editAssignedDescription, listAssignments, listScopedServiceRecords, readVisibleServiceRecord, unassignTechnician } from './assignments.ts';
 import { createManualServiceRecord, listVehicleServiceRecords } from './records.ts';
 import type { ServiceRecordDocument } from './records.ts';
+import { transitionServiceRecord } from './lifecycle.ts';
+import { reconcileDueVehicle } from './due.ts';
 import { appendNote, readTimeline } from './timeline.ts';
 
 type VisibleScope = { kind: 'all' } | { kind: 'assigned'; technicianId: ObjectId };
@@ -25,6 +27,8 @@ export interface WorkStore {
   listAssignments(serviceRecordId: ObjectId, options: HistoryOptions): Promise<Array<{ technicianId: ObjectId; assignedAt: Date }> | null>;
   readTimeline(id: ObjectId, scope: VisibleScope, options: TimelineOptions): Promise<{ items: unknown[]; nextCursor: number | null } | null>;
   appendNote(id: ObjectId, scope: VisibleScope, actorId: ObjectId, text: string): Promise<unknown>;
+  transition(input: Parameters<typeof transitionServiceRecord>[1]): Promise<{ problem?: string; record?: StoredRecord }>;
+  reconcileDue(vehicleId: ObjectId, observedAt?: Date): Promise<boolean>;
   close(): Promise<void>;
 }
 
@@ -40,6 +44,8 @@ export function mongoWork(db: Db): WorkStore {
     listAssignments: (serviceRecordId, options) => listAssignments(db, serviceRecordId, options),
     readTimeline: (id, scope, options) => readTimeline(db, id, scope, options),
     appendNote: (id, scope, actorId, text) => appendNote(db, id, scope, actorId, text),
+    transition: (input) => transitionServiceRecord(db, input).then((result) => result ?? { problem: 'SERVICE_NOT_FOUND' }),
+    reconcileDue: (vehicleId, observedAt) => reconcileDueVehicle(db, vehicleId, observedAt).then((created) => created === true),
     close: async () => {},
   };
 }

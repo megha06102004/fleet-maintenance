@@ -219,3 +219,9 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** Put manual service records, assignment pairs, and timeline events behind an opt-in store. MongoDB remains the default. Booking, start, and completion still call the MongoDB lifecycle functions.
 - **Rejected:** Reimplementing lifecycle transitions in this increment, and selecting the PostgreSQL store from `createAuthRuntime`.
 - **Why:** Assignment scope, one pair per technician and record, newest-first history, and append-only events can move without changing a status transition. The fixture test proved those seams. A booking request still reached the MongoDB path and failed closed.
+
+## Decision 37 — Add PostgreSQL lifecycle without selecting it
+
+- **Chose:** Put booking, start, completion, and due-cycle reconciliation on the opt-in work and fleet stores. MongoDB remains the default. Each write uses one transaction. A serialization failure, a deadlock, or either preventive unique index is retried at most three times, and the retry wraps the transaction instead of looping inside it.
+- **Rejected:** Reading a PostgreSQL URL from `createAuthRuntime`, and moving search, alerts, or the dashboard in the same change.
+- **Why:** The public demo must keep using MongoDB. The fixture test proved the version check, the assignment check, a monotonic completion baseline, and one due cycle when two reconciliations raced. No local MongoDB replica set was listening, so that suite was not rerun.

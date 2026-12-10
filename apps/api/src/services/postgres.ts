@@ -6,6 +6,7 @@ import { PrismaClient } from '@prisma/client';
 import pg from 'pg';
 import type { ServiceRecordDocument } from './records.ts';
 import type { WorkStore } from './work.ts';
+import { reconcileDueOn, transitionOn, withBoundedRetries } from './postgres-lifecycle.ts';
 
 type Scope = { kind: 'all' } | { kind: 'assigned'; technicianId: ObjectId };
 type RecordRow = {
@@ -318,6 +319,32 @@ export function createPostgresWork(databaseUrl: string): WorkStore {
       } catch (error) {
         redact(error);
       }
+    },
+    async transition(input) {
+      try {
+        const result = await transitionOn(prisma, input);
+        if ('problem' in result) return { problem: result.problem };
+        return { record: toRecord({
+          id: result.record.id,
+          vehicleId: result.record.vehicleId,
+          description: result.record.description,
+          status: result.record.status,
+          version: result.record.version,
+          createdAt: result.record.createdAt,
+          updatedAt: result.record.updatedAt,
+          scheduledAt: result.record.scheduledAt,
+          completedAt: result.record.completedAt,
+          completedOdometer: result.record.completedOdometer,
+          kind: result.record.kind,
+          cycleKey: result.record.cycleKey,
+          dueAt: result.record.dueAt,
+        }) };
+      } catch (error) {
+        redact(error);
+      }
+    },
+    reconcileDue(vehicleId, observedAt = new Date()) {
+      return withBoundedRetries(() => prisma.$transaction((tx) => reconcileDueOn(tx, vehicleId.toHexString(), observedAt)));
     },
     close: async () => {
       await prisma.$disconnect();

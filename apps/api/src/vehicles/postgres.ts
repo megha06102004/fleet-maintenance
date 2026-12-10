@@ -6,6 +6,7 @@ import { PrismaClient } from '@prisma/client';
 import pg from 'pg';
 import type { VehicleDocument } from './model.ts';
 import { RegistrationConflict } from './store.ts';
+import { reconcileDueOn, withBoundedRetries } from '../services/postgres-lifecycle.ts';
 import type { FleetStore } from './store.ts';
 
 type LockedVehicle = {
@@ -188,7 +189,7 @@ export function createPostgresFleet(databaseUrl: string): FleetStore {
     async applyOdometer(input) {
       const proposed = BigInt(input.reading);
       try {
-        return await prisma.$transaction(async (tx) => {
+        return await withBoundedRetries(() => prisma.$transaction(async (tx) => {
           const locked = 'vehicleId' in input
             ? await lock(tx, input.vehicleId.toHexString())
             : await tx.$queryRaw<LockedVehicle[]>`
@@ -223,6 +224,7 @@ export function createPostgresFleet(databaseUrl: string): FleetStore {
               effectiveAt: at,
               source: 'manual',
             } });
+            await reconcileDueOn(tx, current.id, at, current.odometer);
             return { kind: 'increased' as const, vehicle: toDocument({
               id: row.id, registration_normalized: row.registrationNormalized, make: row.make, model: row.model,
               odometer: row.odometer, interval_days: row.intervalDays, interval_distance: row.intervalDistance,
@@ -236,7 +238,7 @@ export function createPostgresFleet(databaseUrl: string): FleetStore {
             odometer: row.odometer, interval_days: row.intervalDays, interval_distance: row.intervalDistance,
             archived_at: row.archivedAt, created_at: row.createdAt, updated_at: row.updatedAt,
           }) };
-        });
+        }));
       } catch (error) {
         conflict(error);
       }

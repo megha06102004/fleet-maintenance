@@ -9,7 +9,6 @@ import { allows, serviceScope } from '../authz/policy.ts';
 import { jsonInputError, parseJson, requireJson } from '../http-json.ts';
 import { mongoWork } from './work.ts';
 import { publicAssignment } from './assignments.ts';
-import { transitionServiceRecord } from './lifecycle.ts';
 import { bookingInput, completionInput, createServiceRecord, editServiceDescription, historyOptions, parseServiceRecordId, serviceListOptions } from './model.ts';
 import { publicServiceRecord } from './records.ts';
 import { searchServiceRecords } from './search.ts';
@@ -190,10 +189,11 @@ export function createServiceRecordsRouter(deps?: AuthDependencies) {
     const input = bookingInput.safeParse(request.body);
     if (!input.success) return problem(response, 'INVALID_BOOKING');
     if (!deps) throw new Error('Service storage is unavailable');
-    const result = await transitionServiceRecord(deps.db, {
+    const result = await work().transition({
       action: 'book', serviceRecordId: id, actorId: authenticatedPrincipal(response).id, ...input.data,
     });
-    if (result.problem) return problem(response, result.problem);
+    if (result.problem) return problem(response, result.problem as Parameters<typeof problem>[1]);
+    if (!result.record) throw new Error('Service transition returned no record');
     response.json(publicServiceRecord(result.record));
   }, serviceErrors('INVALID_BOOKING', 'INVALID_SERVICE_ID'));
   router.post('/:id/start', withPrincipal(deps, (principal, _req, res, next) => {
@@ -206,10 +206,11 @@ export function createServiceRecordsRouter(deps?: AuthDependencies) {
       return problem(response, 'INVALID_START');
     }
     if (!deps) throw new Error('Service storage is unavailable');
-    const result = await transitionServiceRecord(deps.db, {
+    const result = await work().transition({
       action: 'start', serviceRecordId: id, actorId: authenticatedPrincipal(response).id,
     });
-    if (result.problem) return problem(response, result.problem);
+    if (result.problem) return problem(response, result.problem as Parameters<typeof problem>[1]);
+    if (!result.record) throw new Error('Service transition returned no record');
     response.json(publicServiceRecord(result.record));
   });
   router.post('/:id/complete', withPrincipal(deps, (principal, _req, res, next) => {
@@ -221,10 +222,11 @@ export function createServiceRecordsRouter(deps?: AuthDependencies) {
     const input = completionInput.safeParse(request.body);
     if (!input.success) return problem(response, 'INVALID_COMPLETION');
     if (!deps) throw new Error('Service storage is unavailable');
-    const result = await transitionServiceRecord(deps.db, {
+    const result = await work().transition({
       action: 'complete', serviceRecordId: id, actorId: authenticatedPrincipal(response).id, ...input.data,
     });
-    if (result.problem) return problem(response, result.problem);
+    if (result.problem) return problem(response, result.problem as Parameters<typeof problem>[1]);
+    if (!result.record) throw new Error('Service transition returned no record');
     response.json(publicServiceRecord(result.record));
   }, serviceErrors('INVALID_COMPLETION', 'INVALID_SERVICE_ID'));
   router.use(serviceErrors('INVALID_SERVICE', 'INVALID_SERVICE_ID'));
