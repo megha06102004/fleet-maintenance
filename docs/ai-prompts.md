@@ -661,3 +661,21 @@ I found that the first draft fetched and ranked the entire technician population
 Hermes did not change application behavior. From `77e7988`, `npm ci` and `npm run smoke` passed four checks. A disposable `fleet_demo_<32 hex>` database on the authenticated loopback fixture, MongoDB 8.0.38, was empty before it was marked owned. Migration, a repeated self-managed `db:provision-role`, and one runtime user limited to `fleetRuntime` completed. That user could find `users`. Dropping the database, updating `serviceEvents`, inserting a user, and dropping `serviceEvents` each returned MongoDB code 13. Two demo seeds left 2 users and 3 vehicles, and the manager password hash did not change. The built API on that runtime connection returned health 200, both role sign-ins, manager vehicles and dashboard 200, technician vehicles 403, and the technician service list 200. Cleanup dropped only that database, its users, and its roles. The Playwright journey then passed. No password, connection string, or fixture was written to Git.
 
 The release notes map those same grants to Atlas `FIND`, `INSERT`, `UPDATE`, and `REMOVE` actions on one demo database. They tell the operator not to run `db:provision-role` against Atlas, because Atlas rolls back `createRole` and `updateRole`. The public repository URL, live URL, hosted role, hosted seed, and demo passwords remain pending.
+
+### Review prompts
+
+> Deploy the FM-031 build to the verified Oracle VM per the updated release context. Use a private authenticated MongoDB replica set, keep React and Express same-origin, and verify readiness and both seed roles. Report the HTTPS ingress prerequisite if public access requires a tailnet policy or DNS change.
+
+> The app container sees MongoDB at 127.0.0.1 and returns readiness 503. Set its runtime URI to the Compose mongo service and the runtime user's authSource, then recheck primary readiness before enabling public HTTPS.
+
+> Finalize the Oracle release documents using the verified public HTTPS origin and the completed live role smoke. Write only the two synthetic login passwords into SUBMISSION.md, keep infrastructure credentials private, and leave GitHub visibility changes to Codex.
+
+### What changed
+
+Hermes deployed the current snapshot on the Oracle VM without changing application code or existing listeners. MongoDB 8.0.38 is a private authenticated replica set. The app uses `mongo:27017` and `authSource=fleet_demo`. Express and the React build share `https://undergod.taile60cea.ts.net:8443`. Funnel was already allowed, so no tailnet policy or DNS change was required. Public readiness returned ready. Both seeded roles signed in through that origin. Only those two login passwords were written into `SUBMISSION.md`. Infrastructure credentials stayed on the VM. Git was not pushed.
+
+### Independent verification and correction
+
+I ran lint, typecheck, build, four smoke tests, 55 MongoDB tests, and the both-role Playwright journey against a clean Git snapshot. The first run shared the working directory with a dependency install and lost a MongoDB module during one integration test. The isolated run passed.
+
+I found that the app container's initial MongoDB URI pointed at its own loopback interface. Hermes corrected the URI to use the Compose MongoDB service and the runtime account's authentication database. I independently verified the public readiness endpoint, secure session cookies, manager dashboard access, technician vehicle denial, and one complete service lifecycle. I archived the smoke-test vehicle afterward. An initial HTTPS connection timed out. The successful readiness response took about 1.5 seconds.

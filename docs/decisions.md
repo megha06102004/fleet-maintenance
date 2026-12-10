@@ -1,6 +1,6 @@
 # Decisions
 
-Log the decisions that actually shaped this codebase — at least five real trade-offs, each with what was chosen, what was rejected and why. At least one must be a real reversal. No reversal has been recorded; add **Later reversed:** to the relevant entry when evidence changes a decision and say what changed. Pending entries and revised proposals do not count.
+Log the decisions that actually shaped this codebase — at least five real trade-offs, each with what was chosen, what was rejected and why. At least one must be a real reversal. The MongoDB 8.0.34 image pin was reversed after hosted CI; see the note on Decision 5.
 
 ## Decision 1 — MERN
 
@@ -31,6 +31,7 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** Node 24 LTS (`24.23.0`), npm `11.21.3`, exact engine checks, and one npm workspace lockfile installed with `npm ci`.
 - **Rejected:** Floating Node/npm versions and per-app lockfiles.
 - **Why:** The pinned runtime supports Vite 8 and Express 5; one root resolution makes scripted verification reproducible. Runtime upgrades require updating the pin and rerunning both workspace checks. See the [Node release schedule](https://nodejs.org/en/about/previous-releases), [Vite requirements](https://vite.dev/guide/), and [Express 5 migration guide](https://expressjs.com/en/guide/migrating-5/).
+- **Later reversed:** The first database pin was the official MongoDB 8.0.34 image, verified on a native loopback replica set. Hosted run `47994084888` passed install, lint, typecheck, and HTTP smoke, then that image exited with `SERVER-121912` on a Linux 6.19+ kernel. The pin and test expectation moved to 8.0.38. Hosted run `47994877271` passed MongoDB startup, integration tests, and volume cleanup. The Oracle deployment uses that reversed pin.
 
 ## Decision 6 — Small, checked-in HTTP contract with route-local validation
 
@@ -186,4 +187,10 @@ Log the decisions that actually shaped this codebase — at least five real trad
 
 - **Chose:** Keep the free-host recipe unprovisioned. Map `fleetRuntime` to an Atlas custom database role with the same collection actions and no inherited roles. Use a separate migration principal for schema and seed, and put only the runtime user in the web service.
 - **Rejected:** Running `db:provision-role` against Atlas, treating the loopback `createRole` rehearsal as hosted proof, and splitting the browser onto a second origin.
-- **Why:** Atlas rolls back roles created with database commands. The local rehearsal proved those commands on self-managed MongoDB 8.0.38 and then dropped only that database. No Atlas project, Render service, public URL, or demo password was created.
+- **Why:** Atlas rolls back roles created with database commands. The local rehearsal proved those commands on self-managed MongoDB 8.0.38 and then dropped only that database. No Atlas project or Render service was created. The later Oracle deployment is a separate observed host, not an Atlas role command.
+
+## Decision 32 — Host the same-origin build on one Oracle VM
+
+- **Chose:** Run MongoDB 8.0.38 as a private authenticated single-node replica set on the Oracle VM, and serve React and Express from one process at `https://undergod.taile60cea.ts.net:8443`. The runtime user authenticates with `authSource=fleet_demo`. Tailscale Funnel proxies only `127.0.0.1:3010`.
+- **Rejected:** Publishing the database port, splitting the browser onto another origin, and changing tailnet policy. Funnel was already allowed on ports 443, 8443, and 10000.
+- **Why:** The public readiness check returned `{"status":"ready"}`. Both seeded roles signed in through that HTTPS origin. One VM disk is the durability limit: the volume survives a container restart, not loss of the machine.

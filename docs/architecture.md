@@ -211,7 +211,7 @@ Add identity, fleet, servicing, and reporting modules only as their behavior lan
 
 Apply the same authorization scope to details, lists, totals, timelines, and other role-visible projections. A separately deployed worker is an option only if a sleeping host cannot meet the agreed timing requirement.
 
-Atlas Free plus one Render Free web service is the documented same-origin recipe, not a deployment. Nothing in this section was provisioned or observed. Cold-start time stays blank until a hosted request is measured.
+Atlas Free plus one Render Free web service remains an unprovisioned recipe. The observed deployment is the Oracle VM section below.
 
 The production process serves `apps/web/dist` and the API from one Express listener. `APP_ORIGIN` must be that public `https` origin, with no path, trailing slash, credentials, query, or fragment. Do not put the browser bundle on a second host: the session cookie and same-origin header are checked against that one origin. A split Vercel and Render layout is not this recipe.
 
@@ -232,7 +232,9 @@ Do not run `db:provision-role` against Atlas. Atlas rolls back `createRole` and 
 
 Each resource is that demo database and one collection. Do not grant cluster-wide actions, `drop`, `createCollection`, or user administration to the runtime role. [Atlas unsupported commands](https://www.mongodb.com/docs/atlas/unsupported-commands/) are why the local `createRole` rehearsal is not hosted proof.
 
-The local rehearsal used a disposable `fleet_demo_<32 hex>` database on the authenticated loopback `rs0` fixture, MongoDB 8.0.38. Migration, a repeated `db:provision-role`, and a runtime user limited to `fleetRuntime` completed. That user could find `users` and could not drop the database, update `serviceEvents`, insert a user, or drop `serviceEvents` (MongoDB code 13). Two seed runs left 2 users and 3 vehicles, and the manager password hash did not change. Through the built API on that runtime connection, health was 200, both demo roles signed in, the manager vehicle list and dashboard were 200, the technician vehicle list was 403, and the technician service list was 200. Cleanup dropped only that database, its users, and its roles. `npm ci`, the four smoke checks, and the Playwright journey also passed on this commit. Hosted role creation, migration, seed, wake time, and both-role checks remain pending.
+The local rehearsal used a disposable `fleet_demo_<32 hex>` database on the authenticated loopback `rs0` fixture, MongoDB 8.0.38. Migration, a repeated `db:provision-role`, and a runtime user limited to `fleetRuntime` completed. That user could find `users` and could not drop the database, update `serviceEvents`, insert a user, or drop `serviceEvents` (MongoDB code 13). Two seed runs left 2 users and 3 vehicles, and the manager password hash did not change. Through the built API on that runtime connection, health was 200, both demo roles signed in, the manager vehicle list and dashboard were 200, the technician vehicle list was 403, and the technician service list was 200. Cleanup dropped only that database, its users, and its roles. `npm ci`, the four smoke checks, and the Playwright journey also passed on this commit.
+
+The observed host is the Oracle VM, not Atlas. MongoDB 8.0.38 runs as a private authenticated replica set on the Compose network. Its port is not published. The app container uses `mongo:27017` and `authSource=fleet_demo`. Express serves the React build on loopback port 3010, and Tailscale Funnel proxies only that port to `https://undergod.taile60cea.ts.net:8443`. Funnel was already allowed on 443, 8443, and 10000, so no tailnet policy or DNS change was made. Public readiness returned `{"status":"ready"}`. Both seeded roles signed in through that origin. Existing VM listeners were left running. One disk is the durability limit.
 
 ## Completing a service
 
@@ -264,4 +266,4 @@ The browser suite creates a `fleet_demo_<32 hex>` database, migrates it, and dro
 | 9. Timeline | A note is rendered as text. The selected record has no edit or delete control. | Timeline tests reject edits and roll back a failed append. |
 | 10. Alerts | Dismiss refreshes the badge to zero while overdue vehicles stay at one. After a valid completion, the injected clock and targeted reconciliation make the next cycle visible in the alerts list. | Overdue tests cover grace boundaries, idempotent dismissal, and the next cycle. |
 
-Publication remains a human decision. `SUBMISSION.md` records the local evidence and leaves the public repository URL, live URL, and demo passwords pending. These checks do not deploy the application.
+Publication remains a human decision for GitHub visibility. The observed application URL is `https://undergod.taile60cea.ts.net:8443`. Codex owns any visibility change.
