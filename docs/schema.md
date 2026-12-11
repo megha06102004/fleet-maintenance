@@ -1,5 +1,7 @@
 # Schema
 
+The PostgreSQL reference below describes the database behind the submitted app. The earlier MongoDB schema and measurements are retained as implementation history. [PostgreSQL schema](#postgresql-schema-used-by-the-reviewer-app) · [SQL migrations](../apps/api/prisma/migrations)
+
 The public reviewer app runs on Neon PostgreSQL 18. The MongoDB schema and benchmark below describe the earlier release and its retained fallback.
 
 ## Implemented: `users`, `sessions`, `vehicles`, `odometerReadings`, `serviceEvents`, `serviceRecords`, `assignments`, and `alertDismissals`
@@ -71,6 +73,21 @@ Prisma Migrate applied both versioned migrations to the native fixture and to Ne
 
 Public ids stay `char(24)` lowercase hex. Token hashes stay `char(64)` lowercase hex. Timestamps are `timestamptz(3)` and are written in UTC. Odometer, distance, sequence, and reading values are `bigint` values from 0 through 9007199254740991. `version` and `interval_days` stay integers. Email is stored only after normalization, at 1–254 characters. Make and model are 1–80 nonblank characters. A preventive `cycle_key` is 1–64 characters.
 
+The columns below use their SQL names. A question mark marks a nullable column. `timestamp` in this table means `timestamptz(3)`.
+
+| Table | Columns and types |
+| --- | --- |
+| `users` | `id char(24)`, `email_normalized varchar(320)` with a 254-character check, `password_hash text`, `role UserRole` |
+| `sessions` | `id char(24)`, `token_hash char(64)`, `user_id char(24)`, `expires_at timestamp` |
+| `vehicles` | `id char(24)`, `registration_normalized varchar(32)`, `make varchar(80)`, `model varchar(80)`, `odometer bigint`, `interval_days integer`, `interval_distance bigint`, `archived_at timestamp?`, `created_at timestamp`, `updated_at timestamp`, `baseline_at timestamp?`, `baseline_odometer bigint?`, `baseline_service_record_id char(24)?`, `initial_odometer_snapshot bigint?`, `due_write_fence char(24)?` |
+| `odometerReadings` | `id char(24)`, `vehicle_id char(24)`, `value bigint`, `actor_id char(24)`, `recorded_at timestamp`, `effective_at timestamp`, `source ReadingSource` |
+| `serviceRecords` | `id char(24)`, `vehicle_id char(24)`, `description varchar(2000)`, `status ServiceStatus`, `version integer`, `created_at timestamp`, `updated_at timestamp`, `scheduled_at timestamp?`, `completed_at timestamp?`, `completed_odometer bigint?`, `kind PreventiveKind?`, `cycle_key varchar(64)?`, `due_at timestamp?` |
+| `serviceEvents` | `id char(24)`, `service_record_id char(24)`, `sequence bigint`, `actor_id char(24)?`, `occurred_at timestamp`, `type ServiceEventType`, `status_from ServiceStatus?`, `status_to ServiceStatus?`, `technician_id char(24)?`, `note_text varchar(2000)?` |
+| `assignments` | `id char(24)`, `service_record_id char(24)`, `technician_id char(24)`, `assigned_at timestamp` |
+| `alertDismissals` | `id char(24)`, `actor_id char(24)`, `dismissed_at timestamp` |
+
+The five enums capture account roles, service states, odometer reading sources, audit event types, and the preventive record marker. The [Prisma schema](../apps/api/prisma/schema.prisma) lists their values. The SQL migrations add the database checks and grants.
+
 | Table | Relationships | Database constraints the application does not replace |
 | --- | --- | --- |
 | `users` | one user, many sessions, readings, assignments, events, and dismissals | unique normalized email; role enum |
@@ -82,9 +99,9 @@ Public ids stay `char(24)` lowercase hex. Token hashes stay `char(64)` lowercase
 | `assignments` | the technician-to-record relationship, with its own id and `assigned_at` | one row per pair |
 | `alertDismissals` | one dismissal shares the preventive record id | foreign keys to that record and the actor; runtime role may select and insert only |
 
-There is no many-to-many table without its own id. `assignments` is that relationship. Current odometer, completion baselines, the first observed mileage, and the due-write fence stay on `vehicles` so a threshold check does not replay history. That is the same denormalization as MongoDB.
+`assignments` is the many-to-many join between technicians and service records. Current odometer, completion baselines, the first observed mileage, and the due-write fence stay on `vehicles` so a threshold check does not replay history. That is the same denormalization as MongoDB.
 
-The database does not decide technician eligibility, viewer scope, allowed status transitions, or an odometer increase. Those stay in the application, with write predicates. Foreign keys are stricter than MongoDB: a service row cannot keep a missing vehicle, actor, or technician. Session expiry is not automatic. A later increment deletes expired rows. PostgreSQL has no measurement at 100× yet. The indexes mirror the MongoDB lookup indexes, and the numbers above remain MongoDB measurements.
+The database does not decide technician eligibility, viewer scope, allowed status transitions, or an odometer increase. Those stay in the application, with write predicates. Foreign keys are stricter than MongoDB: a service row cannot keep a missing vehicle, actor, or technician. Session expiry is not automatic. A later increment deletes expired rows. At 100× on PostgreSQL, the first pressure point I expect is manager-wide substring search. `ILIKE` with a leading wildcard and an exact count must examine matching rows even when the response page is small. Dashboard aggregates and very deep offset pages are the next candidates. I would measure representative filters with query plans and repeated timings before adding a search index or changing pagination. The MongoDB results above don’t establish PostgreSQL latency.
 
 `fleet_runtime` has the same table privileges as `fleetRuntime`: users select; sessions select, insert, and delete; vehicles select, insert, and update; readings and events select and insert; service records select, insert, and update; assignments select, insert, and delete; dismissals select and insert. The runtime role is not the table owner. `fleet_migrate` is the separate migration principal and is not the API identity.
 

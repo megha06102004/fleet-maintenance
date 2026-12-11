@@ -1,10 +1,17 @@
 # Architecture
 
-## Implemented foundation
+## Reviewer deployment
 
-MERN (MongoDB, Express, React, Node.js) is confirmed. FM-002 implements the HTTP foundation. FM-003 adds a MongoDB development fixture and a separately invoked migration; HTTP startup and liveness still do not connect to MongoDB. The [project context](project-context.md) tracks requirements and open product rules.
+The browser runs the React/Vite application served by Vercel. Vercel forwards relative `/api/v1` requests through Tailscale Funnel to the Express API on the Oracle VM. The API runs under systemd and connects to Neon PostgreSQL over TLS using the restricted `fleet_app` role. The browser receives a host-only session cookie on the Vercel origin.
 
-npm workspaces separate `apps/web` (React/Vite) and `apps/api` (Express 5); both use TypeScript and share the root lockfile. The development browser sends a relative `GET /api/v1/health` to Vite, which proxies `/api` to Express. In the built path Express serves both the React build and API on one origin. Express returns HTTP 200 with `{"status":"ok"}` and marks the result non-cacheable; unknown routes under `/api` return a JSON 404. The screen shows loading, the live API status, or a readable error. This is HTTP liveness only. `GET /api/v1/ready` is a separate readiness check: it pings the configured primary and does not run during liveness or startup.
+```mermaid
+flowchart LR
+  Browser["Browser"] -->|"HTTPS on the Vercel origin"| Vercel["Vercel · React build"]
+  Vercel -->|"/api/v1 via Funnel"| API["Oracle VM · Node.js and Express"]
+  API -->|"Prisma · TLS"| PG["Neon · PostgreSQL"]
+```
+
+The monorepo separates `apps/web` and `apps/api` through npm workspaces. Local development uses the Vite proxy. Express can also serve the built frontend directly. The older MongoDB deployment and its original build notes appear below for rollback context. [Submission links and review instructions](../SUBMISSION.md)
 
 ## HTTP API v1 contract
 
@@ -210,15 +217,9 @@ Alerts use the same page size as the API default. Dates are labeled UTC. Each ro
 
 The dashboard exposes service-history export as a same-origin attachment link to `GET /api/v1/service-records/export.csv`. The browser downloads the streamed response; the client does not buffer the file.
 
-## Proposed next pieces
+## Earlier MongoDB deployment
 
-Add identity, fleet, servicing, and reporting modules only as their behavior lands. Express will own validation and authorization; the client will never connect directly to MongoDB. The migration and integration suite use the official MongoDB Node.js driver, pinned at 7.10.0 in the API workspace.
-
-Apply the same authorization scope to details, lists, totals, timelines, and other role-visible projections. A separately deployed worker is an option only if a sleeping host cannot meet the agreed timing requirement.
-
-Atlas Free plus one Render Free web service remains an unprovisioned recipe. The observed deployment is the Oracle VM section below.
-
-The production process serves `apps/web/dist` and the API from one Express listener. `APP_ORIGIN` must be that public `https` origin, with no path, trailing slash, credentials, query, or fragment. Do not put the browser bundle on a second host: the session cookie and same-origin header are checked against that one origin. A split Vercel and Render layout is not this recipe.
+The original deployment served the React build and API from one Express listener on Oracle. `APP_ORIGIN` was the public HTTPS address of that combined service. The steps below describe that historical deployment.
 
 Use two database principals. The migration principal creates collections and indexes, runs `npm run db:migrate -w @fleet/api`, and then runs `npm run db:seed-demo -w @fleet/api` against a `fleet_demo` or `fleet_demo_<suffix>` database. The runtime principal is the only identity in the web service's `MONGODB_URI`. It is not a migration user and it does not inherit another role. Set `MONGODB_DATABASE` to that same demo database and `authSource` to it. Passwords stay in the host secret store. The seed still refuses to run at startup.
 
@@ -247,12 +248,12 @@ The verified reviewer application runs on the split deployment. Vercel project `
 
 1. The technician opens an assigned In Service record from the queue. The form sends the UTC completion time and odometer to `POST /api/v1/service-records/:id/complete` with the same-origin request header.
 2. Express resolves the session and checks the role, assignment, current status and completion input. It returns a readable error for an invalid transition, future completion time, or regressing baseline.
-3. MongoDB commits the version-guarded transition, both vehicle service baselines and the status event in one transaction. The transaction preserves a newer vehicle odometer and appends a mileage reading when completion advances it.
+3. PostgreSQL uses a Prisma transaction to apply the version-guarded transition, write both vehicle service baselines, and append the status event. The transaction preserves a newer vehicle odometer and appends a reading when completion advances it.
 4. Express returns the completed record. The React queue refreshes the list, selected record and timeline. The Chrome review verified the stored completion, odometer and lifecycle events.
 
 ## Scope boundaries
 
-The fleet screen, service queue, dashboard, and alerts are connected in the deployed Oracle demo. The modular monolith avoids separate services and speculative caching so the core lifecycle and access rules can be proven first. Record stretch features and any cuts separately from deferred work.
+The required fleet, service, reporting, and alert workflows run in one API. I deferred separate worker infrastructure, parts inventory, fuel logs, and GPS integration to keep the work focused on the service lifecycle and its audit trail. PostgreSQL read-path tuning remains conditional on realistic workload measurements.
 
 ## Demo seed and browser evidence
 

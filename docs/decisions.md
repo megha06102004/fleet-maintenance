@@ -1,12 +1,13 @@
 # Decisions
 
-Log the decisions that actually shaped this codebase — at least five real trade-offs, each with what was chosen, what was rejected and why. At least one must be a real reversal. The MongoDB 8.0.34 image pin was reversed after hosted CI; see the note on Decision 5.
+The decisions below follow the build in order. Decision 1 records the switch from MongoDB to PostgreSQL, and Decision 5 records the MongoDB image change after hosted CI.
 
 ## Decision 1 — MERN
 
 - **Chose:** MongoDB, Express, React, and Node.js.
 - **Rejected for this baseline:** Continuing to design against multiple storage/stack options.
 - **Why:** The confirmed stack gives schema, transaction and deployment research one concrete target. FM-002 pinned the application toolchain; MongoDB and deployment topology are still proposals.
+- **Later reversed:** PostgreSQL with Prisma replaced MongoDB for the reviewer deployment. I was more comfortable maintaining SQL, and foreign keys and unique constraints fit vehicles, service records, and technician assignments. Decisions 33–44 record the migration, parity checks, and cutover.
 
 ## Decision 2 — Preserve the supplied assignment baseline
 

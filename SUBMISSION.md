@@ -1,6 +1,6 @@
 # Submission
 
-The public application was verified on 2026-12-10. It is the Vercel origin backed by Neon Free and the Oracle API. The earlier MongoDB reviewer at port 8443 still returns ready and was not changed.
+The reviewer app serves React on Vercel and runs the Express API on Oracle with Neon PostgreSQL. Public readiness and both reviewer sign-ins were rechecked on 12 December 2026.
 
 ## Links
 
@@ -9,11 +9,9 @@ The public application was verified on 2026-12-10. It is the Vercel origin backe
 
 ## Notes for the reviewer
 
-Open the live URL directly. Vercel serves the React build and rewrites `/api/v1` to the Oracle API, so sign-in stays on that origin. The address does not require a tailnet client.
+Open the live URL in a regular browser. Sign in as manager to review the fleet, dashboard, overdue alerts, and CSV export. Sign in as technician in a separate browser profile to see their assigned service records and available lifecycle actions.
 
-The database is Neon Free, PostgreSQL 18, in Singapore, project `fleet-maintenance` (`orange-recipe-77995334`), database `fleet_demo`. The API uses a restricted `fleet_app` role. It is not the Neon owner and is not a member of `neon_superuser`. The owner connection is not published. Neon Free can suspend an idle compute; this check did not wait for a suspend. The project setting shows a suspend timeout of 0. The first public ready request after the API restart took 2.269 seconds, and a later ready request took 1.340 seconds. Those are warm-compute observations, not an idle wake-up.
-
-The previous reviewer URL `https://undergod.taile60cea.ts.net:8443/api/v1/ready` returned 200 before and after this change. Its MongoDB stack and credentials were not modified. Use the URL and credentials in this file for review.
+The demo contains synthetic vehicles, scheduled work, and service history. The date and distance rules use UTC and a shared fleet distance unit. The cutover checks measured warm database responses. An idle wake-up has not been measured.
 
 ## Demo credentials
 
@@ -28,14 +26,14 @@ These are the seeded reviewer logins for the live URL. Database administration p
 
 | Layer | What you used | Why |
 |-------|---------------|-----|
-| Frontend | React 19.3.1 and Vite 8.4.1 on Vercel | The stable origin keeps the session cookie and `APP_ORIGIN` together. The CSS and script hashes were already deployed, so this increment did not create a new Vercel deployment. |
-| Backend | Node 24.23.0 and Express 5.3.0 | The API enforces roles, transactions, and the same-origin checks. It runs as `fleet-split-api.service` on the Oracle VM, loopback port 3011. |
-| Database | Neon Free, PostgreSQL 18, Singapore | The runtime role can serve the app and cannot write users or mutate service events. Prisma 7.10.1 owns the schema. |
-| Hosting | Vercel, Oracle Always Free VM, and Tailscale Funnel HTTPS on port 10000 | The frontend stays on Vercel. Funnel was already allowed. The 8443 route still reaches the unchanged MongoDB demo. |
+| Frontend | React 19.3.1 and Vite 8.4.1 on Vercel | The Vercel origin serves the UI and forwards API requests on the same origin as the session cookie. |
+| Backend | Node 24.23.0 and Express 5.3.0 | Express checks access and request origin. Node.js runs the API as a systemd service on Oracle. |
+| Database | Neon Free, PostgreSQL 18, Singapore | Prisma Migrate versions the schema. PostgreSQL enforces relational constraints and limits the runtime role to the operations the app needs. |
+| Hosting | Vercel, Oracle Always Free VM, and Tailscale Funnel HTTPS on port 10000 | Vercel hosts the frontend and Funnel exposes the API over HTTPS. |
 
 ## Goal checklist
 
-Live checks used the Vercel origin. Local PostgreSQL and MongoDB tests cover the cases that were not repeated in the browser.
+The checklist combines the live Vercel checks with PostgreSQL and MongoDB browser and API tests. [Build and verification evidence](docs/plan.md)
 
 | # | Goal | Status | Notes |
 |---|------|--------|-------|
@@ -48,16 +46,20 @@ Live checks used the Vercel origin. Local PostgreSQL and MongoDB tests cover the
 | 7 | CSV | Done | Live import returned 1 updated and 1 rejected. The live export included the disposable registration. |
 | 8 | Dashboard | Done | The live manager dashboard returned 200 and rendered in Chrome. Snapshot and aggregate consistency are covered by local PostgreSQL tests. |
 | 9 | Timeline | Done | The live technician fetched the completed record timeline. Local Playwright adds a note and verifies the available controls. |
-| 10 | Alerts | Done locally | Local Playwright dismisses one alert and shows the next cycle. This public check did not dismiss an alert. |
+| 10 | Alerts | Done | The local PostgreSQL browser journey verifies the badge, dismissal, and the next cycle. The live review kept the demo alerts intact. |
 
 ## How much time did you actually spend?
 
-No single total was measured. [docs/plan.md](docs/plan.md) records per-increment estimates and the elapsed times that were captured.
+I recorded elapsed time for several implementation and review windows. The complete project total was not tracked. For example, the browser review and seed increment took about 28 minutes of measured work against a 25–40 minute estimate. [Per-increment estimates and actuals](docs/plan.md)
 
 ## What would you do next, with another 12 hours?
 
-Measure the service-list description scan and a larger dashboard sample on PostgreSQL. Confirm an idle Neon wake instead of only the warm ready times above. FM-029 and FM-030 stay conditional until repeated identical reads dominate after that work.
+Build a representative PostgreSQL dataset and measure the service search, dashboard aggregates, and deep pages. Use the query plans to choose an index or pagination change. Measure the live first-request latency after database idle time.
 
 ## What are you least happy with in this codebase, and why?
 
-The service list still collection-scans every record, and the 100× dashboard sample is two diagnostic requests rather than a stable p95. Both are recorded in [docs/schema.md](docs/schema.md). The public API also depends on one Oracle VM and Funnel port 10000. Neon keeps the database off that disk, but the API does not.
+Manager-wide description search combines a substring match with an exact total, so a small response can still require substantial database work as history grows. The 100× measurements were diagnostic MongoDB probes. PostgreSQL scale remains unmeasured. The hosted API also has a single Oracle VM as an availability dependency. [Schema and performance evidence](docs/schema.md)
+
+## Work after submission
+
+Today’s Work, the optional PostgreSQL demo enrichment, and the service-label improvements are verified on a local branch. The link above serves the submitted release.

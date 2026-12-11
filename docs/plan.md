@@ -1,6 +1,8 @@
 # Plan
 
-The assignment's roughly 12 hours is a sizing guide, not an elapsed measurement. Record per-session estimates before work and actual elapsed time alongside checks and cuts. No reliable elapsed time was captured for FM-000 or FM-001.
+I split the work into functional increments. HTTP and sessions came first so role checks could be tested through the API. Vehicle and odometer persistence came before lifecycle transitions, which depend on durable history and completion baselines. Assignment rules, search, CSV, reporting, and alerts followed. I then used the two-role browser journey to check how those pieces worked together, measured the slow reads, and rehearsed the PostgreSQL migration before switching the reviewer deployment.
+
+The brief budgets about 12 hours. I captured timings for individual implementation and review windows, with gaps for pauses and human work. Those windows do not establish a reliable whole-project total.
 
 | Increment | Dependency and intended evidence | Status |
 | --- | --- | --- |
@@ -53,7 +55,7 @@ The rows above record each increment in order. The final reviewer deployment use
 
 ## Actual cuts and deferred work
 
-No time-driven cuts recorded. FM-001 explicitly deferred app scaffolding, framework installation, runtime services, CI, remote changes, and deployment. Stretch goals come after the required goals. Record later cuts, impact and the reason rather than counting deferred work as done.
+I kept all ten required goals in scope and left trip logs, parts inventory, GPS, and the other stretch ideas out. FM-029 and FM-030 stayed behind the performance measurement gate so I could focus the remaining time on browser parity and the database cutover. The per-increment timings below distinguish estimates from the observed windows.
 
 FM-002 was estimated at 10–15 minutes for implementation and review. Local tool timestamps cover about six minutes from the first runtime probe to the passing browser and smoke checks; that excludes final documentation and independent review.
 
@@ -114,3 +116,7 @@ A read-only audit of the submitted PostgreSQL demo covered 6 vehicles, 9 service
 Future seeds use workshop tasks and notes tied to specific vehicles, with varied odometer readings, ordered lifecycle timestamps, and stable synthetic registrations. The service queue and detail show registration, the timeline uses readable actor labels, and completed records show the odometer at completion. CSV retains its existing columns and ISO UTC timestamps.
 
 The seeded and enriched PostgreSQL fixture has 13 sample vehicles across eight makes and 16 distinct service descriptions. The data test compares each vehicle’s current odometer with its highest recorded reading, the first timeline event against record creation, and assignment times against their audit events. Both Chrome journeys rendered registrations for the technician. The PostgreSQL journey also checked the formatted completion reading and the CSV rows for active and archived vehicle history. Graphify refreshed the local AST graph.
+
+### Submission documentation review
+
+I compared the current deliverables with the ZIP templates and checked the deployed stack against the code and live app. The README walkthrough, native PostgreSQL migration and demo seed, and Vite readiness worked against a disposable local database. The deployed app returned ready and both existing reviewer accounts signed in and survived a reload. I checked the SQL column inventory against the Prisma schema and preserved the quoted implementation prompts.

@@ -4,6 +4,8 @@ The opening brief consolidates the original setup and research requests. The Her
 
 ## Initial Codex brief — Research, technical design, and orchestration
 
+This consolidated brief restates the initial Codex instructions from several user messages. The implementation prompts that follow record the actual handoffs in sequence.
+
 *Consolidated from the original setup and planning messages.*
 
 > First, study the Fleet Maintenance assignment ZIP and explain the product, all ten required features, and the submission criteria. Treat the original README and Markdown templates as the project's source of truth. Research comparable engineering take-homes that require an AI usage log. Use published briefs and rubrics to identify what reviewers actually assess and what evidence we should preserve for the interview.

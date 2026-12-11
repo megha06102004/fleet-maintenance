@@ -1,6 +1,42 @@
-# Assignment 08 — Fleet Maintenance
+# Fleet Maintenance
 
-## The scenario
+Track fleet maintenance by date and odometer reading. Managers configure vehicles, schedule work, assign technicians, and review overdue alerts. Technicians manage their assigned work from booking through completion. Each record keeps a service timeline.
+
+**Review the app:** [Live demo](https://fleet-maintenance-pg-staging.vercel.app) · [Demo credentials and goal checklist](SUBMISSION.md)
+
+## Reviewer walkthrough
+
+1. Sign in as fleet manager. Open **Dashboard** for due and overdue totals, then open **Vehicles** to inspect a vehicle's service history.
+2. Open **Service records** to search work by description or filter by status. Open a due record to see the booking form and assignment history.
+3. Sign in as technician in a separate browser profile. **My service records** shows work assigned to that account. Open a record to see its timeline and the actions available at its current status.
+4. Use the manager's **Alerts** and dashboard CSV export to review overdue work and download service history.
+
+## Run locally
+
+Use Node.js 24.23.0, npm 11.21.3, and native PostgreSQL. Create a dedicated local database named `fleet_demo` or `fleet_demo_<suffix>`. Set `DATABASE_URL` to its owner connection and set distinct local passwords in `FLEET_DEMO_MANAGER_PASSWORD` and `FLEET_DEMO_TECHNICIAN_PASSWORD`. The demo seed provisions the two email addresses in [SUBMISSION.md](SUBMISSION.md) with these local passwords.
+
+```sh
+npm ci
+npm run db:migrate:pg -w @fleet/api
+npm run db:seed-demo:pg -w @fleet/api
+FLEET_STORE=postgresql APP_ORIGIN=http://127.0.0.1:5173 npm run dev
+```
+
+Open `http://127.0.0.1:5173`. Run `npm run lint`, `npm run typecheck`, and `npm run smoke` from the repository root. See the [architecture](docs/architecture.md) for the test fixtures and the role used by the deployed API.
+
+## Project documentation
+
+- [Architecture and request flow](docs/architecture.md)
+- [Database schema and scale limits](docs/schema.md)
+- [Build plan, estimates, and actual work](docs/plan.md)
+- [Engineering decisions and reversals](docs/decisions.md)
+- [AI prompts, outcomes, and corrections](docs/ai-prompts.md)
+
+---
+
+## Original assignment brief — Fleet Maintenance
+
+### The scenario
 
 Picture a small logistics company running a fleet of several dozen delivery vans and trucks, each
 supposed to go in for service on a schedule — but "schedule" currently means whichever comes first
@@ -20,7 +56,7 @@ technicians handle the service records assigned to them, and a vehicle is flagge
 interval is reached. Anyone should be able to tell which vehicles are due, and which are overdue,
 without cross-checking a calendar against a whiteboard. Build the system that replaces both.
 
-## What it must do
+### What it must do
 
 Everything below is required. Several of the ten spell out exact rules — what happens on an illegal
 move, what a bulk action must report back, when a dismissed alert is allowed to reappear — and those
@@ -84,7 +120,7 @@ with a count badge visible in the navigation. A fleet manager can dismiss the al
 vehicle. If the vehicle becomes due again for its next service and is again left unbooked past the
 same grace period, the alert returns.
 
-## Stretch ideas (optional)
+### Stretch ideas (optional)
 
 None of these are required, and none substitute for a goal above. If you finish all ten with time
 left over, pick whichever of these sounds most useful and build it:
@@ -102,7 +138,7 @@ left over, pick whichever of these sounds most useful and build it:
 
 ---
 
-## What we are assessing
+### What we are assessing
 
 A working application is table stakes. Almost every serious candidate will produce something that runs, has a login, and roughly does what was asked. That's the floor, not the differentiator.
 
@@ -110,19 +146,19 @@ What actually separates submissions is the record of thinking behind the app: th
 
 We also read the code itself for structure and readability, which counts for a small share of the overall score.
 
-## Time budget
+### Time budget
 
 Budget about 12 hours total, spent roughly 2 hours a day across a week.
 
 This is not a race. We are not timing you against other candidates, and submitting early scores nothing extra. Twelve hours is a size guide so you know how much to attempt — pace yourself, stop when you're tired, and spend some of that time thinking and documenting, not only typing code.
 
-## Pick any stack you like
+### Pick any stack you like
 
 Use any language, any framework, any UI library, any ORM, and any database access approach you want. We have no house stack, and no stack scores better than another — this round is not a test of whether you know particular tools.
 
 Use whatever you are fastest and most confident in. Time spent learning something new to impress us is time not spent on the ten goals above, and it will show.
 
-## Using AI is allowed and encouraged
+### Using AI is allowed and encouraged
 
 Use AI tools however you want — to scaffold code, debug a stuck problem, write tests, draft documentation, or anything else that helps you move faster. A few things to know about how we treat it:
 
@@ -133,13 +169,13 @@ Use AI tools however you want — to scaffold code, debug a stuck problem, write
 
 You are accountable for everything in your submission. If a reviewer points at a piece of code and asks why it's there, or why it works the way it does, "the AI wrote it" is not an answer.
 
-## Use git properly
+### Use git properly
 
 Publish to a public GitHub repository, and commit incrementally as the work actually happens — after each meaningful step, not in one pass at the end.
 
 A repository whose entire history is a single "initial commit" containing a finished app scores zero on git history, and it colours how we read everything else in your submission, however good the app itself is. Your history is how we see the order you built in, where you got stuck, and how the design changed along the way. If it isn't there, we can't assess it, and we won't assume the best.
 
-## What you must commit
+### What you must commit
 
 Alongside your code, commit these five files under `docs/`. Your zip includes a stub for each with the questions it needs to answer — fill them in as you go, not from memory at the end.
 
@@ -151,7 +187,7 @@ Alongside your code, commit these five files under `docs/`. Your zip includes a 
 | `docs/decisions.md` | At least five real decisions — what you chose, what you rejected, and why — including at least one you later reversed. |
 | `docs/ai-prompts.md` | The prompts you actually used, in order, grouped by what you were trying to do, including at least one that produced something wrong and what you did about it. |
 
-## Host it for free
+### Host it for free
 
 Deploy the whole thing somewhere reachable by URL, using free tiers only.
 
@@ -174,7 +210,7 @@ Requirements:
 - Free tiers often sleep when idle and can take a minute or more to wake. Note it in `SUBMISSION.md` if yours does, so a slow first load is not read as a broken deployment.
 - If you cannot get it hosted, submit anyway and record in `SUBMISSION.md` what you tried and where it broke.
 
-## How to submit
+### How to submit
 
 Send us:
 
@@ -184,13 +220,13 @@ Send us:
 
 That's the whole submission. Nothing else to prepare, no separate form.
 
-## What happens next
+### What happens next
 
 If your submission clears the bar, we'll set up a short call. We will ask about specific decisions we can see in your repository and its history — why you modelled something a particular way, what a certain commit was fixing, what you'd change if you kept going.
 
 We're telling you this now because it should change how carefully you document as you go. Write `docs/decisions.md` for a version of yourself who has to explain it three weeks from now.
 
-## Scope
+### Scope
 
 The 10 goals stated in this brief are the cutoff. Meet all 10, solidly, and you have a complete submission.
 
