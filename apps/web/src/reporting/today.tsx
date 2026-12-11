@@ -93,8 +93,8 @@ export function TodayWork({ manager, nav, onExpire }: { manager: boolean; nav: n
               {group.items.map((row) => <li key={row.serviceRecordId}>
                 <a href={recordHash(manager, row.serviceRecordId, query)}>{row.registration} · {row.description}</a>
                 <span className="status">{statusLabel[row.status]}</span>
-                {row.dueAt && <time dateTime={row.dueAt}>{utcWhen(row.dueAt)}</time>}
-                {row.scheduledAt && <time dateTime={row.scheduledAt}>{utcWhen(row.scheduledAt)}</time>}
+                {row.dueAt && <p>Due <time dateTime={row.dueAt}>{utcWhen(row.dueAt)}</time></p>}
+                {row.scheduledAt && <p>Scheduled <time dateTime={row.scheduledAt}>{utcWhen(row.scheduledAt)}</time></p>}
               </li>)}
             </ul>}
           </section>;

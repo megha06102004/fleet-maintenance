@@ -280,7 +280,7 @@ test('booking and start commit only legal, authorized transitions', { timeout: 4
     await migrate();
     const detail = await call(`${base}/${id}`, { cookie: tech.cookie });
     assert.equal(detail.status, 200);
-    assert.deepEqual(await detail.json(), completed);
+    assert.deepEqual(await detail.json(), { ...completed, vehicleRegistration: 'LIFE 1' });
 
     const completionRollback = await running();
     const serviceBefore = await stored(completionRollback);

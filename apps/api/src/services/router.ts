@@ -38,6 +38,15 @@ export function createServiceRecordsRouter(deps?: AuthDependencies) {
     if (!deps) throw new Error('Service storage is unavailable');
     return deps.insights ?? mongoInsights(deps.db);
   };
+  async function labeledRecords(rows: Parameters<typeof publicServiceRecord>[0][]) {
+    if (rows.length === 0) return [];
+    const vehicleIds = new Map(rows.map((row) => [row.vehicleId.toHexString(), row.vehicleId]));
+    const registrations = await work().vehicleRegistrations([...vehicleIds.values()]);
+    return rows.map((row) => {
+      const registration = registrations.get(row.vehicleId.toHexString());
+      return { ...publicServiceRecord(row), ...(registration ? { vehicleRegistration: registration } : {}) };
+    });
+  }
   const write = [withPrincipal(deps, (principal, _req, res, next) => {
     if (!allows(principal, 'service:create')) return problem(res, 'FORBIDDEN');
     next();
@@ -66,12 +75,12 @@ export function createServiceRecordsRouter(deps?: AuthDependencies) {
     if (!deps) throw new Error('Service storage is unavailable');
     if (list.mode === 'search') {
       const { items, total } = await insights().search(scope, list.options);
-      response.json({ items: items.map(publicServiceRecord), total, page: list.options.page, limit: list.options.limit });
+      response.json({ items: await labeledRecords(items), total, page: list.options.page, limit: list.options.limit });
       return;
     }
     const { options } = list;
     const rows = await work().listScoped(scope, options);
-    const items = rows.slice(0, options.limit).map(publicServiceRecord);
+    const items = await labeledRecords(rows.slice(0, options.limit));
     response.json({ items, nextCursor: rows.length > options.limit ? items.at(-1)?.id ?? null : null });
   }));
   router.get('/:id/assignments', withPrincipal(deps, async (principal, request, response) => {
@@ -163,7 +172,8 @@ export function createServiceRecordsRouter(deps?: AuthDependencies) {
     if (!id) return problem(response, 'INVALID_SERVICE_ID');
     const row = await work().readVisible(id, scope);
     if (!row) return problem(response, 'SERVICE_NOT_FOUND');
-    response.json(publicServiceRecord(row));
+    const [record] = await labeledRecords([row]);
+    response.json(record);
   }));
   router.patch('/:id', withPrincipal(deps, (principal, _req, res, next) => {
     if (serviceScope(principal, 'service:edit-description').kind !== 'assigned') return problem(res, 'FORBIDDEN');

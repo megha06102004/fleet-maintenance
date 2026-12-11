@@ -18,6 +18,7 @@ export interface WorkStore {
   }): Promise<{ kind: 'missing' } | { kind: 'created'; record: StoredRecord }>;
   listVehicleRecords(vehicleId: ObjectId, options: HistoryOptions): Promise<StoredRecord[] | null>;
   listScoped(scope: VisibleScope, options: HistoryOptions): Promise<StoredRecord[]>;
+  vehicleRegistrations(vehicleIds: ObjectId[]): Promise<Map<string, string>>;
   readVisible(id: ObjectId, scope: VisibleScope): Promise<StoredRecord | null>;
   assign(input: { serviceRecordId: ObjectId; technicianId: ObjectId; actorId: ObjectId }): Promise<AssignmentResult>;
   unassign(input: { serviceRecordId: ObjectId; technicianId: ObjectId; actorId: ObjectId }): Promise<AssignmentResult>;
@@ -37,6 +38,11 @@ export function mongoWork(db: Db): WorkStore {
     createManualRecord: (input) => createManualServiceRecord(db, input).then((result) => result ?? { kind: 'missing' }),
     listVehicleRecords: (vehicleId, options) => listVehicleServiceRecords(db, vehicleId, options),
     listScoped: (scope, options) => listScopedServiceRecords(db, scope, options),
+    async vehicleRegistrations(vehicleIds) {
+      const vehicles = await db.collection<{ _id: ObjectId; registrationNormalized: string }>('vehicles')
+        .find({ _id: { $in: vehicleIds } }, { projection: { registrationNormalized: 1 } }).toArray();
+      return new Map(vehicles.map((vehicle) => [vehicle._id.toHexString(), vehicle.registrationNormalized]));
+    },
     readVisible: (id, scope) => readVisibleServiceRecord(db, id, scope),
     assign: (input) => assignTechnician(db, input).then((result) => result ?? { kind: 'missing-record' }),
     unassign: (input) => unassignTechnician(db, input).then((result) => result ?? { kind: 'missing-record' }),

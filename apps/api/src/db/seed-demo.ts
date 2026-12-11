@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { normalizeLoginEmail } from '../auth/router.ts';
 import { serviceTransaction } from '../services/records.ts';
 import { isDatabaseName } from './target.ts';
+import { baseDemoFleet, baseDemoService } from './demo-catalog.ts';
 
 const argonPolicy = { type: 2, memoryCost: 19456, timeCost: 2, parallelism: 1 } as const;
 const dayMs = 24 * 60 * 60 * 1000;
@@ -116,11 +117,11 @@ function reading(id: ObjectId, vehicleId: ObjectId, value: number, actorId: Obje
 
 function plannedReadings(times: { createdAt: Date; earlierAt: Date; asOf: Date }) {
   return [
-    reading(demoObjectId('0000000000000031'), ids.active, 1000, ids.manager, times.createdAt, 'initial'),
-    reading(demoObjectId('0000000000000032'), ids.assigned, 1000, ids.manager, times.createdAt, 'initial'),
-    reading(demoObjectId('0000000000000033'), ids.archived, 1000, ids.manager, times.createdAt, 'initial'),
-    reading(demoObjectId('0000000000000034'), ids.assigned, 1200, ids.technician, times.asOf, 'service_completion'),
-    reading(demoObjectId('0000000000000035'), ids.archived, 1100, ids.technician, times.earlierAt, 'service_completion'),
+    reading(demoObjectId('0000000000000031'), ids.active, baseDemoFleet.active.initialOdometer, ids.manager, times.createdAt, 'initial'),
+    reading(demoObjectId('0000000000000032'), ids.assigned, baseDemoFleet.assigned.initialOdometer, ids.manager, times.createdAt, 'initial'),
+    reading(demoObjectId('0000000000000033'), ids.archived, baseDemoFleet.archived.initialOdometer, ids.manager, times.createdAt, 'initial'),
+    reading(demoObjectId('0000000000000034'), ids.assigned, baseDemoFleet.assigned.currentOdometer, ids.technician, times.asOf, 'service_completion'),
+    reading(demoObjectId('0000000000000035'), ids.archived, baseDemoFleet.archived.currentOdometer, ids.technician, times.earlierAt, 'service_completion'),
   ];
 }
 
@@ -146,7 +147,7 @@ export async function seedDemo(db: Db, input: { managerPassword: string; technic
     hash(input.technicianPassword, argonPolicy),
   ]);
   const asOf = input.asOf;
-  const createdAt = new Date(asOf.getTime() - 40 * dayMs);
+  const createdAt = new Date(asOf.getTime() - 38 * dayMs);
   const earlierAt = new Date(asOf.getTime() - 21 * dayMs);
   const overdueAt = new Date(asOf.getTime() - 8 * dayMs);
   const times = { createdAt, earlierAt, overdueAt, asOf };
@@ -160,18 +161,18 @@ export async function seedDemo(db: Db, input: { managerPassword: string; technic
     tally(await claim(db.collection('users'), active, { id: ids.technician, key: technicianEmail, role: 'technician' }, {
       emailNormalized: technicianEmail, passwordHash: technicianHash, role: 'technician',
     }));
-    const vehicle = (id: ObjectId, registration: string, archivedAt: Date | null, baseline?: { at: Date; recordId: ObjectId }) => {
+    const vehicle = (id: ObjectId, registration: string, spec: (typeof baseDemoFleet)[keyof typeof baseDemoFleet], archivedAt: Date | null, baseline?: { at: Date; recordId: ObjectId }) => {
       const odometer = latestReading(id, times);
       return {
-        registrationNormalized: registration, make: 'Ford', model: 'Transit', odometer,
-        intervalDays: new Int32(30), intervalDistance: Long.fromNumber(1000), archivedAt, createdAt, updatedAt: asOf,
-        initialOdometerSnapshot: Long.fromNumber(1000),
+        registrationNormalized: registration, make: spec.make, model: spec.model, odometer,
+        intervalDays: new Int32(30), intervalDistance: Long.fromNumber(5000), archivedAt, createdAt, updatedAt: asOf,
+        initialOdometerSnapshot: Long.fromNumber(spec.initialOdometer),
         ...(baseline ? { baselineAt: baseline.at, baselineOdometer: odometer, baselineServiceRecordId: baseline.recordId } : {}),
       };
     };
-    tally(await claim(db.collection('vehicles'), active, { id: ids.active, key: 'DEMO 1' }, vehicle(ids.active, 'DEMO 1', null)));
-    tally(await claim(db.collection('vehicles'), active, { id: ids.assigned, key: 'DEMO 2' }, vehicle(ids.assigned, 'DEMO 2', null, { at: asOf, recordId: ids.recent })));
-    tally(await claim(db.collection('vehicles'), active, { id: ids.archived, key: 'DEMO 3' }, vehicle(ids.archived, 'DEMO 3', new Date(asOf.getTime() - 2 * dayMs), { at: earlierAt, recordId: ids.earlier })));
+    tally(await claim(db.collection('vehicles'), active, { id: ids.active, key: 'DEMO 1' }, vehicle(ids.active, 'DEMO 1', baseDemoFleet.active, null)));
+    tally(await claim(db.collection('vehicles'), active, { id: ids.assigned, key: 'DEMO 2' }, vehicle(ids.assigned, 'DEMO 2', baseDemoFleet.assigned, null, { at: asOf, recordId: ids.recent })));
+    tally(await claim(db.collection('vehicles'), active, { id: ids.archived, key: 'DEMO 3' }, vehicle(ids.archived, 'DEMO 3', baseDemoFleet.archived, new Date(asOf.getTime() - 2 * dayMs), { at: earlierAt, recordId: ids.earlier })));
     inserted += await insertMissingRecords(db, active, times);
     return { inserted, preserved };
   }, serviceTransaction));
@@ -188,53 +189,58 @@ async function insertMissingRecords(db: Db, session: ClientSession, times: { cre
   const events = db.collection('serviceEvents');
   const assignments = db.collection('assignments');
   const readings = db.collection('odometerReadings');
-  const bookedAt = new Date(times.createdAt.getTime() + dayMs);
+  const openedAt = new Date(times.asOf.getTime() - 3 * dayMs);
+  const assignedAt = new Date(openedAt.getTime() + hourMs);
+  const bookedAt = new Date(openedAt.getTime() + dayMs);
+  const startedAt = new Date(bookedAt.getTime() + dayMs);
+  const recentCreatedAt = new Date(times.asOf.getTime() - 4 * dayMs);
+  const earlierCreatedAt = new Date(times.earlierAt.getTime() - 4 * dayMs);
   const planned = [
     {
-      _id: ids.overdue, vehicleId: ids.active, description: 'Overdue preventive service', status: 'due', version: new Int32(1),
-      kind: 'preventive', cycleKey: 'demo-overdue', dueAt: times.overdueAt, createdAt: times.createdAt, updatedAt: times.overdueAt,
+      _id: ids.overdue, vehicleId: ids.active, description: baseDemoService.overdue, status: 'due', version: new Int32(1),
+      kind: 'preventive', cycleKey: 'demo-overdue', dueAt: times.overdueAt, createdAt: times.overdueAt, updatedAt: times.overdueAt,
       events: [event(ids.overdue, 1, times.overdueAt, null, 'created', {})],
     },
     {
-      _id: ids.inspection, vehicleId: ids.active, description: 'Assigned inspection', status: 'due', version: new Int32(2),
-      createdAt: times.createdAt, updatedAt: times.createdAt,
+      _id: ids.inspection, vehicleId: ids.active, description: baseDemoService.inspection, status: 'due', version: new Int32(2),
+      createdAt: openedAt, updatedAt: assignedAt,
       events: [
-        event(ids.inspection, 1, times.createdAt, null, 'created', {}),
-        event(ids.inspection, 2, new Date(times.createdAt.getTime() + hourMs), ids.manager, 'technicianAssigned', { technicianId: ids.technician }),
+        event(ids.inspection, 1, openedAt, ids.manager, 'created', {}),
+        event(ids.inspection, 2, assignedAt, ids.manager, 'technicianAssigned', { technicianId: ids.technician }),
       ],
       assignment: ids.technician,
     },
     {
-      _id: ids.booked, vehicleId: ids.assigned, description: 'Booked brake service', status: 'booked', version: new Int32(3),
-      scheduledAt: new Date(times.asOf.getTime() + dayMs), createdAt: times.createdAt, updatedAt: times.asOf,
+      _id: ids.booked, vehicleId: ids.assigned, description: baseDemoService.booked, status: 'booked', version: new Int32(3),
+      scheduledAt: new Date(times.asOf.getTime() + dayMs), createdAt: openedAt, updatedAt: times.asOf,
       events: [
-        event(ids.booked, 1, times.createdAt, null, 'created', {}),
-        event(ids.booked, 2, new Date(times.createdAt.getTime() + hourMs), ids.manager, 'technicianAssigned', { technicianId: ids.technician }),
+        event(ids.booked, 1, openedAt, ids.manager, 'created', {}),
+        event(ids.booked, 2, assignedAt, ids.manager, 'technicianAssigned', { technicianId: ids.technician }),
         event(ids.booked, 3, times.asOf, ids.manager, 'statusChanged', { from: 'due', to: 'booked' }),
       ],
       assignment: ids.technician,
     },
     {
-      _id: ids.underway, vehicleId: ids.assigned, description: 'Underway electrical service', status: 'in_service', version: new Int32(5),
-      scheduledAt: bookedAt, createdAt: times.createdAt, updatedAt: times.asOf,
+      _id: ids.underway, vehicleId: ids.assigned, description: baseDemoService.underway, status: 'in_service', version: new Int32(5),
+      scheduledAt: startedAt, createdAt: openedAt, updatedAt: times.asOf,
       events: [
-        event(ids.underway, 1, times.createdAt, null, 'created', {}),
-        event(ids.underway, 2, new Date(times.createdAt.getTime() + hourMs), ids.manager, 'technicianAssigned', { technicianId: ids.technician }),
+        event(ids.underway, 1, openedAt, ids.manager, 'created', {}),
+        event(ids.underway, 2, assignedAt, ids.manager, 'technicianAssigned', { technicianId: ids.technician }),
         event(ids.underway, 3, bookedAt, ids.manager, 'statusChanged', { from: 'due', to: 'booked' }),
-        event(ids.underway, 4, new Date(bookedAt.getTime() + dayMs), ids.technician, 'statusChanged', { from: 'booked', to: 'in_service' }),
-        event(ids.underway, 5, times.asOf, ids.technician, 'noteAdded', { text: 'Harness is worn.' }),
+        event(ids.underway, 4, startedAt, ids.technician, 'statusChanged', { from: 'booked', to: 'in_service' }),
+        event(ids.underway, 5, times.asOf, ids.technician, 'noteAdded', { text: baseDemoService.electricalNote }),
       ],
       assignment: ids.technician,
     },
     {
-      _id: ids.recent, vehicleId: ids.assigned, description: 'Completed this week', status: 'completed', version: new Int32(5),
-      scheduledAt: bookedAt, completedAt: times.asOf, completedOdometer: Long.fromNumber(1200), createdAt: times.createdAt, updatedAt: times.asOf,
-      events: completedLifecycle(ids.recent, times.createdAt, times.asOf),
+      _id: ids.recent, vehicleId: ids.assigned, description: baseDemoService.recent, status: 'completed', version: new Int32(5),
+      scheduledAt: new Date(times.asOf.getTime() - 2 * dayMs), completedAt: times.asOf, completedOdometer: Long.fromNumber(baseDemoFleet.assigned.currentOdometer), createdAt: recentCreatedAt, updatedAt: times.asOf,
+      events: completedLifecycle(ids.recent, recentCreatedAt, times.asOf),
     },
     {
-      _id: ids.earlier, vehicleId: ids.archived, description: 'Completed earlier', status: 'completed', version: new Int32(5),
-      scheduledAt: bookedAt, completedAt: times.earlierAt, completedOdometer: Long.fromNumber(1100), createdAt: times.createdAt, updatedAt: times.earlierAt,
-      events: completedLifecycle(ids.earlier, times.createdAt, times.earlierAt),
+      _id: ids.earlier, vehicleId: ids.archived, description: baseDemoService.earlier, status: 'completed', version: new Int32(5),
+      scheduledAt: new Date(times.earlierAt.getTime() - 2 * dayMs), completedAt: times.earlierAt, completedOdometer: Long.fromNumber(baseDemoFleet.archived.currentOdometer), createdAt: earlierCreatedAt, updatedAt: times.earlierAt,
+      events: completedLifecycle(ids.earlier, earlierCreatedAt, times.earlierAt),
     },
   ];
   const eventIds = planned.flatMap((record) => record.events.map((item) => item._id.toHexString()));
@@ -252,7 +258,7 @@ async function insertMissingRecords(db: Db, session: ClientSession, times: { cre
     if (assignment) {
       await assignments.insertOne({
         _id: demoObjectId(`00000000000001${record._id.toHexString().slice(-2)}`),
-        serviceRecordId: record._id, technicianId: assignment, assignedAt: times.createdAt,
+        serviceRecordId: record._id, technicianId: assignment, assignedAt,
       }, { session });
     }
     inserted += 1;

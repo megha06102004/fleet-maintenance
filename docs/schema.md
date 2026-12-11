@@ -93,3 +93,5 @@ The public Vercel origin selects this store. Neon PostgreSQL 18 in Singapore rec
 ## Optional PostgreSQL demo fixtures
 
 The enrichment command reserves registrations `DEMO 101` through `DEMO 110` and uses the existing synthetic ID prefix with separate suffixes for vehicles, records, readings, and assignments. Each added vehicle has one service record and an initial reading. Completed samples also have a completion reading, a linked vehicle baseline, and a full lifecycle timeline. The command uses the existing schema and migrations.
+
+The original three fixtures share a catalog across MongoDB and PostgreSQL for vehicle models, odometer readings, work descriptions, and the electrical diagnosis note. Registrations retain a `DEMO` prefix so they can be recognized as samples. Distance values use the fleet’s common base unit.

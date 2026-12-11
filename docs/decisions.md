@@ -275,3 +275,7 @@ Use existing service eligibility and UTC reporting policy to group work on the d
 ## Decision 46 — Keep demo enrichment opt-in and repeatable
 
 Add fixture rows in a single transaction against the dedicated demo database. Verify and lock the two seeded accounts to serialize concurrent enrichment runs. Keep those accounts read-only in the command. Stable IDs preserve edits on rerun and a registration conflict rolls back the batch. Dates use the first run’s clock, so a booking seeded for today ages like any other appointment.
+
+## Decision 47 — Use recognizable synthetic fleet data and readable record labels
+
+Use stable, clearly marked sample registrations with realistic vehicle models, work descriptions, odometer readings and service history. Keep existing accounts, service records and append-only events intact. Attach the registration to authorized service reads and use its human-readable label in the queue.

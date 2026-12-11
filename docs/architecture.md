@@ -278,3 +278,7 @@ Publication remains a human decision for GitHub visibility. The observed applica
 ## Today’s Work
 
 `GET /api/v1/today` reads all categories from one PostgreSQL repeatable-read transaction or one MongoDB snapshot. The manager sees active fleet records. The technician sees active records assigned to their account. Overdue uses the configured grace period and includes records whose alert was dismissed. Due soon covers UTC midnight through the next seven UTC days and booked today covers booked or in-service records scheduled in the current UTC day. Managers also see open records without an eligible technician. Each category returns its total and up to five service links. The technician queue revalidates the report after an in-place mutation.
+
+## Service labels
+
+Service list and detail reads look up vehicle registrations in one bounded query after applying the existing record scope. This also supplies a registration to technicians for their visible records. Service identifiers remain available for links and CSV export. The UI uses human-readable status, UTC dates, and locale-formatted completion odometers.

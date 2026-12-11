@@ -943,6 +943,7 @@
         "properties": {
           "id": { "type": "string", "pattern": "^[a-f0-9]{24}$" },
           "vehicleId": { "type": "string", "pattern": "^[a-f0-9]{24}$" },
+          "vehicleRegistration": { "type": "string", "minLength": 1, "maxLength": 32, "description": "Registration from the linked vehicle on service-list and service-detail reads when available." },
           "description": { "type": "string", "minLength": 1, "maxLength": 2000 },
           "status": { "type": "string", "enum": ["due", "booked", "in_service", "completed"] },
           "scheduledAt": { "type": "string", "format": "date-time", "description": "Present only when the service record has a stored schedule." },

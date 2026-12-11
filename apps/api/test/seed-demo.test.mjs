@@ -71,7 +71,7 @@ test('demo seed is idempotent, consistent, and atomic', async () => {
       assert.ok(latest);
       assert.equal(Long.isLong(vehicle.odometer) ? vehicle.odometer.toString() : String(vehicle.odometer), latest.value.toString());
     }
-    for (const description of ['Completed this week', 'Completed earlier']) {
+    for (const description of ['Replace starter battery and test charging system', 'Replace rear tyres and check alignment']) {
       const record = await db.collection('serviceRecords').findOne({ description });
       const events = await db.collection('serviceEvents').find({ serviceRecordId: record._id }).sort({ sequence: 1 }).toArray();
       assert.deepEqual(events.map((event) => event.type), ['created', 'technicianAssigned', 'statusChanged', 'statusChanged', 'statusChanged']);
@@ -83,16 +83,16 @@ test('demo seed is idempotent, consistent, and atomic', async () => {
     const allEvents = await db.collection('serviceEvents').find().toArray();
     assert.equal(new Set(allEvents.map((event) => event._id.toHexString())).size, allEvents.length);
 
-    const exercised = await db.collection('serviceRecords').findOne({ description: 'Assigned inspection' });
+    const exercised = await db.collection('serviceRecords').findOne({ description: 'Inspect sliding cargo door latch' });
     await db.collection('serviceRecords').updateOne({ _id: exercised._id }, { $set: { description: 'Exercised inspection' } });
-    await db.collection('vehicles').updateOne({ registrationNormalized: 'DEMO 1' }, { $set: { odometer: Long.fromNumber(1000) } });
+    await db.collection('vehicles').updateOne({ registrationNormalized: 'DEMO 1' }, { $set: { odometer: Long.fromNumber(67420) } });
     const hashBefore = (await db.collection('users').findOne({ emailNormalized: demoManagerEmail })).passwordHash;
     const second = await seedDemo(db, { ...input, managerPassword: 'replacement-secret' });
     assert.equal(second.inserted, 0);
     assert.equal((await db.collection('serviceRecords').findOne({ _id: exercised._id })).description, 'Exercised inspection');
     assert.equal((await db.collection('users').findOne({ emailNormalized: demoManagerEmail })).passwordHash, hashBefore);
 
-    await db.collection('serviceRecords').updateOne({ description: 'Overdue preventive service' }, { $set: { vehicleId: new ObjectId() } });
+    await db.collection('serviceRecords').updateOne({ description: 'Engine oil and filter replacement' }, { $set: { vehicleId: new ObjectId() } });
     await assert.rejects(seedDemo(db, input), (error) => error instanceof SeedRefusal && error.code === 'conflict');
     assert.equal((await db.collection('serviceRecords').findOne({ _id: exercised._id })).description, 'Exercised inspection');
   });

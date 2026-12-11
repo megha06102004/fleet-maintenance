@@ -41,6 +41,27 @@ test('demo enrichment is atomic and repeatable and preserves both reviewer accou
     const results = await Promise.all([enrichPostgresDemo(fixture.databaseUrl, asOf), enrichPostgresDemo(fixture.databaseUrl, asOf)]);
     assert.deepEqual(results.map(({ inserted }) => inserted).sort((a, b) => a - b), [0, 10]);
     assert.equal(await sampleCount(), 10);
+    const quality = (await sql.query(`
+      SELECT
+        (SELECT count(DISTINCT make)::int FROM vehicles) AS makes,
+        (SELECT count(DISTINCT description)::int FROM "serviceRecords") AS work_descriptions,
+        (SELECT count(*)::int FROM vehicles v
+          WHERE v.odometer IS DISTINCT FROM (
+            SELECT max(o.value) FROM "odometerReadings" o WHERE o.vehicle_id = v.id
+          )) AS odometer_mismatches,
+        (SELECT count(*)::int FROM "serviceRecords" r
+          WHERE r.created_at IS DISTINCT FROM (
+            SELECT e.occurred_at FROM "serviceEvents" e WHERE e.service_record_id = r.id AND e.sequence = 1
+          )) AS timeline_mismatches,
+        (SELECT count(*)::int FROM assignments a WHERE NOT EXISTS (
+          SELECT 1 FROM "serviceEvents" e WHERE e.service_record_id = a.service_record_id
+            AND e.technician_id = a.technician_id AND e.occurred_at = a.assigned_at
+            AND e.type = 'technicianAssigned'
+        )) AS assignment_mismatches
+    `)).rows[0];
+    assert.deepEqual(quality, {
+      makes: 8, work_descriptions: 16, odometer_mismatches: 0, timeline_mismatches: 0, assignment_mismatches: 0,
+    });
     const currentUsers = await users();
     assert.deepEqual(currentUsers, originalUsers);
     assert.equal(await verify(currentUsers[0].password_hash, managerPassword), true);

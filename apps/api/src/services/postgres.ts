@@ -164,6 +164,13 @@ export function createPostgresWork(databaseUrl: string): WorkStore {
         redact(error);
       }
     },
+    async vehicleRegistrations(vehicleIds) {
+      const vehicles = await prisma.vehicle.findMany({
+        where: { id: { in: vehicleIds.map((id) => id.toHexString()) } },
+        select: { id: true, registrationNormalized: true },
+      }).catch(redact);
+      return new Map(vehicles.map((vehicle) => [vehicle.id, vehicle.registrationNormalized]));
+    },
     async readVisible(id, scope) {
       try {
         if (scope.kind === 'assigned') {

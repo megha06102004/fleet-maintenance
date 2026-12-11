@@ -14,6 +14,7 @@ import './queue.css';
 
 const statusLabel: Record<ServiceStatus, string> = { due: 'Due', booked: 'Booked', in_service: 'In service', completed: 'Completed' };
 const dates = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
+const numbers = new Intl.NumberFormat();
 const serviceRoot = '/api/v1/service-records';
 
 function When({ at }: { at?: string }) {
@@ -134,7 +135,7 @@ function CreateRecord({ vehicles, cursor, next, onPage, onExpire, onCreated }: {
 }
 
 function eventText(event: TimelineEvent, names: Record<string, string>) {
-  const actor = event.actorId ? names[event.actorId] ?? event.actorId : 'System';
+  const actor = event.actorId ? names[event.actorId] ?? 'Fleet team member' : 'System';
   if (event.type === 'created') return { title: 'Record created', actor, note: '' };
   if (event.type === 'statusChanged' && typeof event.details.from === 'string' && typeof event.details.to === 'string'
     && event.details.from in statusLabel && event.details.to in statusLabel) {
@@ -143,8 +144,9 @@ function eventText(event: TimelineEvent, names: Record<string, string>) {
     return { title: `Status changed from ${from} to ${to}`, actor, note: '' };
   }
   if ((event.type === 'technicianAssigned' || event.type === 'technicianUnassigned') && typeof event.details.technicianId === 'string') {
-    const name = names[event.details.technicianId] ?? event.details.technicianId;
-    return { title: event.type === 'technicianAssigned' ? `Technician assigned: ${name}` : `Technician removed: ${name}`, actor, note: '' };
+    const name = names[event.details.technicianId];
+    const action = event.type === 'technicianAssigned' ? 'Technician assigned' : 'Technician removed';
+    return { title: name ? `${action}: ${name}` : action, actor, note: '' };
   }
   if (event.type === 'noteAdded' && typeof event.details.text === 'string') return { title: 'Note added', actor, note: event.details.text };
   return { title: 'Recorded event', actor, note: '' };
@@ -223,7 +225,7 @@ function Detail({ manager, id, revision, labels, technicians, known, onExpire, o
 }) {
   const detail = useServiceRead(`${serviceRoot}/${id}`, revision, onExpire, isRecord);
   const reported = useRef(false);
-  const names = Object.fromEntries(technicians.map((technician) => [technician.id, technician.email]));
+  const names = { ...known, ...Object.fromEntries(technicians.map((technician) => [technician.id, technician.email])) };
   useEffect(() => {
     if (detail.missing && !reported.current) {
       reported.current = true;
@@ -237,11 +239,12 @@ function Detail({ manager, id, revision, labels, technicians, known, onExpire, o
       <h2 id="service-detail-heading">{record.description}</h2>
       <p><span className="status">{statusLabel[record.status]}</span></p>
       <dl className="queue-facts">
-        <div><dt>Vehicle</dt><dd>{labels[record.vehicleId] ?? record.vehicleId}</dd></div>
+        <div><dt>Vehicle</dt><dd>{record.vehicleRegistration ?? labels[record.vehicleId] ?? 'Registration unavailable'}</dd></div>
         <div><dt>Updated</dt><dd><When at={record.updatedAt} /></dd></div>
         {record.scheduledAt && <div><dt>Scheduled</dt><dd><When at={record.scheduledAt} /></dd></div>}
         {record.dueAt && <div><dt>Due</dt><dd><When at={record.dueAt} /></dd></div>}
         {record.completedAt && <div><dt>Completed</dt><dd><When at={record.completedAt} /></dd></div>}
+        {record.completedOdometer !== undefined && <div><dt>Odometer at completion</dt><dd>{numbers.format(record.completedOdometer)}</dd></div>}
       </dl>
       {manager && record.status === 'due' && <Book id={id} technicians={technicians} known={known} onExpire={onExpire} onChanged={onChanged} />}
       {manager && <Assignments id={id} revision={revision} names={names} known={known} technicians={technicians} onExpire={onExpire} onChanged={onChanged} />}
@@ -305,7 +308,7 @@ function Assignments({ id, revision, names, known, technicians, onExpire, onChan
     <ReadState {...roster} label="assignments" />
     {roster.data && <ul className="queue-list">
       {roster.data.items.map((item: Assignment) => <li key={item.technicianId}>
-        <strong>{names[item.technicianId] ?? item.technicianId}</strong>
+        <strong>{names[item.technicianId] ?? 'Technician'}</strong>
         <p className="queue-meta">Assigned <When at={item.assignedAt} /></p>
         <button type="button" className="secondary" disabled={write.busy} onClick={() => change(`${serviceRoot}/${id}/assignments/${item.technicianId}`, 'DELETE')}>Remove</button>
       </li>)}
@@ -483,7 +486,7 @@ export function Queue({ manager, nav, onExpire, onChanged }: {
       {list.data.items.map((record) => <li key={record.id}>
         <a href={recordHash(manager, record.id, query)} aria-current={record.id === selected ? 'page' : undefined}
           onClick={(event) => follow(event, recordHash(manager, record.id, query))}>{record.description}</a>
-        <p className="queue-meta"><span className="status">{statusLabel[record.status]}</span><span>{labels[record.vehicleId] ?? record.vehicleId}</span></p>
+        <p className="queue-meta"><span className="status">{statusLabel[record.status]}</span><span>{record.vehicleRegistration ?? labels[record.vehicleId] ?? 'Registration unavailable'}</span></p>
       </li>)}
     </ul> : list.data && <p>{query.page > 1 ? 'No service records on this page.' : 'No service records match these filters.'}</p>}
     <div className="queue-pager" role="group" aria-label="Service record pages">

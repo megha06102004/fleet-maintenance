@@ -123,7 +123,7 @@ test('manager service records keep history scoped and roll back with the audit e
 
     const detail = await call(`/api/v1/service-records/${record.id}`, { cookie: manager.cookie });
     assert.equal(detail.status, 200);
-    assert.deepEqual(await detail.json(), record);
+    assert.deepEqual(await detail.json(), { ...record, vehicleRegistration: fleet.registration });
     assert.equal((await call(`/api/v1/service-records/${record.id}`, { cookie: tech.cookie })).status, 404);
     const extra = await login('manager');
     assert.equal((await call('/api/v1/auth/logout', { method: 'POST', cookie: extra.cookie, headers: csrf })).status, 204);

@@ -10,6 +10,7 @@ export type ServiceStatus = 'due' | 'booked' | 'in_service' | 'completed';
 export type ServiceRecord = {
   id: string;
   vehicleId: string;
+  vehicleRegistration?: string;
   description: string;
   status: ServiceStatus;
   createdAt: string;
@@ -89,6 +90,7 @@ export function isRecord(value: unknown): value is ServiceRecord {
   if (!value || typeof value !== 'object') return false;
   const row = value as Record<string, unknown>;
   return isId(row.id) && isId(row.vehicleId) && typeof row.description === 'string' && row.description.trim().length > 0
+    && (row.vehicleRegistration === undefined || (typeof row.vehicleRegistration === 'string' && row.vehicleRegistration.length > 0))
     && isStatus(row.status) && isInstant(row.createdAt) && isInstant(row.updatedAt)
     && (row.scheduledAt === undefined || isInstant(row.scheduledAt))
     && (row.dueAt === undefined || isInstant(row.dueAt))

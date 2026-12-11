@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { argon2id, hash } from 'argon2';
 import pg from 'pg';
 import postgres from 'postgres';
+import { createPostgresWork } from '../src/services/postgres.ts';
 import { createApp } from '../src/app.ts';
 import { createPostgresAccounts } from '../src/auth/postgres.ts';
 import { createAuthRuntime } from '../src/auth/runtime.ts';
@@ -40,6 +41,7 @@ test('PostgreSQL search, export, alerts, and dashboard stay off the MongoDB path
   let sql;
   let accounts;
   let insights;
+  let work;
   let listener;
   let runtime;
   try {
@@ -47,12 +49,13 @@ test('PostgreSQL search, export, alerts, and dashboard stay off the MongoDB path
   sql = postgres(isolated.databaseUrl, { max: 1 });
   accounts = createPostgresAccounts(isolated.databaseUrl);
   insights = createPostgresInsights(isolated.databaseUrl);
+  work = createPostgresWork(isolated.databaseUrl);
   runtime = createAuthRuntime({
     APP_ORIGIN: origin, MONGODB_URI: 'mongodb://127.0.0.1:1', MONGODB_DATABASE: 'fleet_test', DATABASE_URL: process.env.DATABASE_URL,
   });
   const db = new Proxy({}, { get() { throw new Error('MongoDB insight access'); } });
   listener = await listen(createApp(undefined, {
-    db, origin, secure: false, accounts, insights, overdue: { graceDays: 7, now: () => now },
+    db, origin, secure: false, accounts, insights, work, overdue: { graceDays: 7, now: () => now },
   }), '127.0.0.1', 0);
   const csrf = { 'X-Fleet-Request': '1', Origin: origin };
   const call = (path, { method = 'GET', cookie, data, headers = {} } = {}) => fetch(`http://127.0.0.1:${listener.port}${path}`, {
@@ -177,6 +180,7 @@ test('PostgreSQL search, export, alerts, and dashboard stay off the MongoDB path
       await sql?.end();
       await accounts?.close();
       await insights?.close();
+      await work?.close();
       await runtime?.close();
       const admin = new pg.Client({ connectionString: process.env.DATABASE_URL });
       await admin.connect();
