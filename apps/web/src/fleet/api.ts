@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { request } from '../session';
-import { readCache, writeCache } from '../read-cache';
+import { readCache, readCacheGeneration, writeCache } from '../read-cache';
 
 export const vehiclesPath = '/api/v1/vehicles';
 export const vehicleHash = '#/vehicles';
@@ -51,13 +51,14 @@ export function useFleetRead<T>(path: string | null, revision: number, onExpired
   useEffect(() => {
     if (!path) return;
     const run = new AbortController();
+    const cacheGeneration = readCacheGeneration();
     void (async () => {
       try {
         const response = await request(path, run.signal);
         if (run.signal.aborted) return;
         const data = await readResponse<T>(response, () => expired());
         if (!run.signal.aborted) {
-          writeCache(path, data);
+          writeCache(path, data, cacheGeneration);
           setResult({ path, revision, attempt, data, dataRevision: revision });
         }
       } catch (error) {

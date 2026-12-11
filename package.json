@@ -18,7 +18,7 @@
     "build": "npm run build --workspaces",
     "start": "node apps/api/dist/server.js",
     "smoke": "npm run build && node --test scripts/smoke.mjs",
-    "test:e2e": "node --test --test-timeout 180000 apps/api/e2e/journeys.test.mjs"
+    "test:e2e": "node --test --test-timeout 180000 apps/api/e2e/*.test.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

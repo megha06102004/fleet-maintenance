@@ -7,7 +7,7 @@ import './ui.css';
 
 function App() {
   const { session, signingIn, bootstrap, signIn, signOut, expire, recheck } = useSession();
-  if (session.kind === 'signed-in') return <Shell key={`${session.identity.id}:${session.identity.role}`}
+  if (session.kind === 'signed-in') return <Shell key={`${session.identity.id}:${session.identity.role}:${session.identity.email}`}
     identity={session.identity} signingOut={session.signingOut} message={session.message}
     onSignOut={signOut} onExpire={expire} onRecheck={recheck} />;
 

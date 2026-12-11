@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { request } from '../session';
-import { readCache, writeCache } from '../read-cache';
+import { readCache, readCacheGeneration, writeCache } from '../read-cache';
 
 export const maxReading = Number.MAX_SAFE_INTEGER;
 const objectId = /^[a-f0-9]{24}$/i;
@@ -183,13 +183,14 @@ export function useServiceRead<T>(path: string | null, revision: number, onExpir
   useEffect(() => {
     if (!path) return;
     const run = new AbortController();
+    const cacheGeneration = readCacheGeneration();
     void (async () => {
       try {
         const response = await request(path, run.signal);
         if (run.signal.aborted) return;
         const data = await readJson(response, () => expired(), accept);
         if (!run.signal.aborted) {
-          writeCache(path, data);
+          writeCache(path, data, cacheGeneration);
           setResult({ path, revision, attempt, data });
         }
       } catch (error) {

@@ -40,6 +40,7 @@ export function useSession() {
   const current = useRef<Identity | null>(null);
 
   function accept(identity: Identity) {
+    clearReadCache();
     current.current = identity;
     setSession({ kind: 'signed-in', identity });
   }
@@ -48,6 +49,7 @@ export function useSession() {
     refresh.current?.abort();
     refresh.current = null;
     current.current = null;
+    clearReadCache();
   }
 
   async function bootstrap() {
@@ -116,7 +118,6 @@ export function useSession() {
       if (run.signal.aborted) return;
       if (response.status !== 204 && response.status !== 401) throw new Error('Logout not confirmed');
       clear();
-      clearReadCache();
       setSession({ kind: 'guest' });
     } catch {
       if (!run.signal.aborted) setSession({ kind: 'signed-in', identity, message: 'Could not sign out. Try signing out again.' });
@@ -128,7 +129,6 @@ export function useSession() {
   function expire(identity: Identity) {
     if (current.current !== identity || action.current) return;
     clear();
-    clearReadCache();
     setSession({ kind: 'guest', message: expired });
   }
 

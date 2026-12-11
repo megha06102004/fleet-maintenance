@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { request } from '../session';
 import { LoadingSkeleton } from '../skeleton';
-import { readCache, writeCache } from '../read-cache';
+import { readCache, readCacheGeneration, writeCache } from '../read-cache';
 
 const instant = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
 const dates = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
@@ -36,6 +36,7 @@ export function useReportRead<T>(path: string | null, revision: number, onExpire
   useEffect(() => {
     if (!path) return;
     const run = new AbortController();
+    const cacheGeneration = readCacheGeneration();
     void (async () => {
       try {
         const response = await request(path, run.signal);
@@ -50,7 +51,7 @@ export function useReportRead<T>(path: string | null, revision: number, onExpire
           setResult({ path, revision, attempt, error: 'Could not load this data. Try again.' });
           return;
         }
-        writeCache(path, data);
+        writeCache(path, data, cacheGeneration);
         setResult({ path, revision, attempt, data });
       } catch (error) {
         if (run.signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) return;
