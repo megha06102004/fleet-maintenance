@@ -62,4 +62,4 @@ Manager-wide description search combines a substring match with an exact total, 
 
 ## Work after submission
 
-Today’s Work, the optional PostgreSQL demo enrichment, and the service-label improvements are verified on a local branch. The link above serves the submitted release.
+The repository includes Today’s Work for both roles, readable service labels, and an opt-in PostgreSQL seed for a richer synthetic fleet. [Implementation and verification notes](docs/plan.md)
