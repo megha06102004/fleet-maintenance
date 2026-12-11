@@ -99,14 +99,14 @@ test('dashboard counts distinct active vehicles, valid assignments, and exact UT
   const completed = (n, vehicle, at) => record(n, vehicle, 'completed', { completedAt: new Date(at), completedOdometer: Long.ZERO });
   await db.collection('serviceRecords').insertMany([
     record(20, 10, 'due', { kind: 'preventive', cycleKey: 'initial', dueAt: new Date('2024-12-30T11:59:59.999Z') }), record(21, 10, 'due'),
-    record(22, 10, 'in_service'), record(23, 10, 'in_service'),
+    record(22, 10, 'in_service', { scheduledAt: now }), record(23, 10, 'in_service'),
     record(24, 11, 'due', { kind: 'preventive', cycleKey: 'initial', dueAt: new Date('2024-12-30T12:00:00.000Z') }),
     record(25, 12, 'due'), record(26, 99, 'in_service'), record(27, 12, 'booked'),
     record(28, 13, 'due'), record(29, 12, 'in_service'), record(39, 99, 'due'),
     completed(30, 12, '2024-11-18T00:00:00.000Z'), completed(31, 99, '2024-11-17T23:59:59.999Z'),
     completed(32, 10, '2025-01-05T23:59:59.999Z'), completed(33, 99, '2025-01-06T00:00:00.000Z'),
     completed(34, 10, now), completed(35, 10, '2025-01-06T12:00:00.001Z'), record(36, 11, 'completed'),
-    record(37, 11, 'booked', { completedAt: now, completedOdometer: Long.ZERO }),
+    record(37, 11, 'booked', { completedAt: now, completedOdometer: Long.ZERO, scheduledAt: new Date('2025-01-07T00:00:00.000Z') }),
   ]);
   await db.collection('serviceRecords').insertOne(record(38, 11, 'completed', { completedAt: now.toISOString() }), { bypassDocumentValidation: true });
   await db.collection('assignments').insertMany([[2, 20], [2, 30], [2, 99], [3, 20], [4, 33], [1, 21], [99, 22]].map(([techId, recordId]) => ({
@@ -128,6 +128,22 @@ test('dashboard counts distinct active vehicles, valid assignments, and exact UT
   assert.deepEqual(report.byTechnician, { items: expected.slice(0, 2), total: 4, page: 1, limit: 2 });
   assert.deepEqual((await dashboard('?page=2&limit=2')).byTechnician, { items: expected.slice(2), total: 4, page: 2, limit: 2 });
   assert.deepEqual((await dashboard('?page=1000&limit=100')).byTechnician, { items: [], total: 4, page: 1000, limit: 100 });
+  const todayUrl = '/api/v1/today';
+  assert.equal((await call(todayUrl)).status, 401);
+  const today = await call(todayUrl, manager);
+  assert.equal(today.status, 200);
+  assert.equal(today.headers.get('cache-control'), 'no-store');
+  const { categories } = await today.json();
+  assert.equal(categories.overdue.items[0].serviceRecordId, String(id(20)));
+  assert.deepEqual(categories.dueSoon, { total: 0, items: [] });
+  assert.deepEqual(categories.bookedToday.items.map((row) => row.serviceRecordId), [String(id(22))]);
+  assert.equal(categories.unassigned.total, 6);
+  assert.equal(categories.unassigned.items.length, 5);
+  assert.ok(categories.unassigned.items.some((row) => row.serviceRecordId === String(id(21))));
+  const assignedToday = (await (await call(todayUrl, tech)).json()).categories;
+  assert.equal(assignedToday.overdue.total, 1);
+  assert.equal(assignedToday.bookedToday.total, 0);
+  assert.equal(assignedToday.unassigned, undefined);
 });
 
 test('unconfigured dashboard returns AUTH_UNAVAILABLE', async () => {

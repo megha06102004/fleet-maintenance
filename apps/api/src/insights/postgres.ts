@@ -9,6 +9,8 @@ import { graceMilliseconds } from '../alerts/policy.ts';
 import { weekStarts } from '../dashboard/report.ts';
 import type { InsightStore } from './store.ts';
 import { historyColumns, historyCsvLine } from '../services/export.ts';
+import { todayBounds, todayFrame, todayItemLimit } from '../today/report.ts';
+import type { TodayItem, TodayStatus } from '../today/report.ts';
 import type { ServiceRecordDocument } from '../services/records.ts';
 
 const historyBatch = 50;
@@ -273,6 +275,69 @@ export function createPostgresInsights(databaseUrl: string): InsightStore {
             },
             completionsByWeek,
           };
+        }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+      } catch (error) {
+        redact(error);
+      }
+    },
+    async readToday(now, graceDays, scope) {
+      const bounds = todayBounds(now);
+      const cutoff = new Date(now.getTime() - graceMilliseconds(graceDays));
+      const caller = scope.kind === 'assigned' ? scope.technicianId.toHexString() : null;
+      const scopeSql = caller
+        ? Prisma.sql`AND EXISTS (
+            SELECT 1 FROM assignments a
+            JOIN users u ON u.id = a.technician_id AND u.role = 'technician'::"UserRole"
+            WHERE a.service_record_id = r.id AND a.technician_id = ${caller}
+          )`
+        : Prisma.empty;
+      const readBucket = (tx: Prisma.TransactionClient, where: Prisma.Sql, order: Prisma.Sql) => tx.$queryRaw<Array<{
+        id: string; vehicleId: string; registration: string; description: string; status: TodayStatus;
+        dueAt: Date | null; scheduledAt: Date | null; total: number;
+      }>>(Prisma.sql`
+        SELECT r.id, r.vehicle_id AS "vehicleId", v.registration_normalized AS registration,
+          r.description, r.status::text AS status, r.due_at AS "dueAt", r.scheduled_at AS "scheduledAt",
+          count(*) OVER ()::int AS total
+        FROM "serviceRecords" r
+        JOIN vehicles v ON v.id = r.vehicle_id AND v.archived_at IS NULL
+        WHERE TRUE ${scopeSql}
+          AND ${where}
+        ${order}
+        LIMIT ${todayItemLimit}
+      `);
+      const toBucket = (rows: Awaited<ReturnType<typeof readBucket>>) => ({
+        total: rows[0]?.total ?? 0,
+        items: rows.map((row): TodayItem => ({
+          serviceRecordId: row.id,
+          vehicleId: row.vehicleId,
+          registration: row.registration,
+          description: row.description,
+          status: row.status,
+          dueAt: row.dueAt ? row.dueAt.toISOString() : null,
+          scheduledAt: row.scheduledAt ? row.scheduledAt.toISOString() : null,
+        })),
+      });
+      try {
+        return await prisma.$transaction(async (tx) => {
+          const overdue = toBucket(await readBucket(tx,
+            Prisma.sql`r.kind = 'preventive'::"PreventiveKind" AND r.status = 'due'::"ServiceStatus" AND r.due_at < ${cutoff}`,
+            Prisma.sql`ORDER BY r.due_at ASC, r.id ASC`));
+          const dueSoon = toBucket(await readBucket(tx,
+            Prisma.sql`r.kind = 'preventive'::"PreventiveKind" AND r.status = 'due'::"ServiceStatus" AND r.due_at >= ${bounds.start} AND r.due_at < ${bounds.dueSoonEnd}`,
+            Prisma.sql`ORDER BY r.due_at ASC, r.id ASC`));
+          const bookedToday = toBucket(await readBucket(tx,
+            Prisma.sql`r.status IN ('booked'::"ServiceStatus", 'in_service'::"ServiceStatus") AND r.scheduled_at >= ${bounds.start} AND r.scheduled_at < ${bounds.bookedEnd}`,
+            Prisma.sql`ORDER BY r.scheduled_at ASC, r.id ASC`));
+          const categories = { overdue, dueSoon, bookedToday, ...(caller ? {} : {
+            unassigned: toBucket(await readBucket(tx,
+              Prisma.sql`r.status IN ('due'::"ServiceStatus", 'booked'::"ServiceStatus", 'in_service'::"ServiceStatus") AND NOT EXISTS (
+                SELECT 1 FROM assignments a
+                JOIN users u ON u.id = a.technician_id AND u.role = 'technician'::"UserRole"
+                WHERE a.service_record_id = r.id
+              )`,
+              Prisma.sql`ORDER BY r.updated_at DESC, r.id ASC`)),
+          }) };
+          return { ...todayFrame(now), categories };
         }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
       } catch (error) {
         redact(error);

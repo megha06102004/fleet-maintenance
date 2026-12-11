@@ -100,3 +100,7 @@ FM-026 was estimated at 20–30 minutes. About 21 minutes elapsed from the Herme
 FM-027 was estimated at 25–40 minutes. Active handoff and verification windows took roughly 45 minutes, excluding the overnight pause. The first run stopped with a benchmark pending, and the resumed run verified the measurements and fixture cleanup.
 
 FM-028 took roughly 25 minutes from handoff through independent regression and benchmark verification, including two reviews of how the lookup handled large technician workloads.
+
+## Post-submission work
+
+- Today’s Work adds role-scoped queues to the manager dashboard and technician service list. Local checks cover both stores, UTC boundaries, the preventive partial index, bounded results, service detail links and refresh after completion. Lint, typecheck, four smoke checks, 14 PostgreSQL checks for the app, two cache checks, and 57 checks in the MongoDB test run passed. Graphify 0.9.54 refreshed the local AST graph.

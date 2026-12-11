@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { count, isInstant, ReadState, useReportRead, utcDay } from './read';
 import { maxPage, parseReportHash, reportLimit } from './hash';
 import { rawHash, writeHash } from '../services/hash';
+import { TodayWork } from './today';
 import './report.css';
 
 type Week = { weekStart: string; completed: number };
@@ -141,6 +142,7 @@ export function Dashboard({ nav, onExpire }: { nav: number; onExpire: () => void
     writeHash(bounded === 1 ? '#/dashboard' : `#/dashboard?page=${bounded}`, 'push');
   }
   return <div className="report">
+    <TodayWork manager nav={nav} onExpire={onExpire} />
     <p><a href="/api/v1/service-records/export.csv" download="service-history.csv">Download service history CSV</a></p>
     <ReadState {...report} label="dashboard" />
     {data && <>

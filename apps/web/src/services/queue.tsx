@@ -9,6 +9,7 @@ import type { Assignment, ServiceRecord, ServiceStatus, TechnicianOption, Timeli
 import type { QueueQuery as HashQuery } from './hash';
 import { canonicalHash, listPath, maxPage, parseServiceHash, rawHash, recordHash, writeHash } from './hash';
 import { LoadingSkeleton } from '../skeleton';
+import { TodayWork } from '../reporting/today';
 import './queue.css';
 
 const statusLabel: Record<ServiceStatus, string> = { due: 'Due', booked: 'Booked', in_service: 'In service', completed: 'Completed' };
@@ -463,6 +464,7 @@ export function Queue({ manager, nav, onExpire, onChanged }: {
   const pages = Math.max(1, Math.ceil((list.data?.total ?? 0) / query.limit));
   const technicianTotal = technicians.data?.byTechnician.total ?? 0;
   return <ServiceNavigation.Provider value={nav}><div className="queue">
+    {!manager && <TodayWork manager={false} nav={nav + revision} onExpire={onExpire} />}
     {notice && <p className="problem" role="alert">{notice}</p>}
     <Filters key={location} manager={manager} query={query} technicians={technicianOptions} known={known} onApply={(next) => show(selected, next)} />
     {manager && <div className="queue-actions">

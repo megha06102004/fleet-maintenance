@@ -273,3 +273,7 @@ The browser suite creates a `fleet_demo_<32 hex>` database, migrates it, and dro
 | 10. Alerts | Dismiss refreshes the badge to zero while overdue vehicles stay at one. After a valid completion, the injected clock and targeted reconciliation make the next cycle visible in the alerts list. | Overdue tests cover grace boundaries, idempotent dismissal, and the next cycle. |
 
 Publication remains a human decision for GitHub visibility. The observed application URL is `https://undergod.taile60cea.ts.net:8443`. Codex owns any visibility change.
+
+## Today’s Work
+
+`GET /api/v1/today` reads all categories from one PostgreSQL repeatable-read transaction or one MongoDB snapshot. The manager sees active fleet records. The technician sees active records assigned to their account. Overdue uses the configured grace period and includes records whose alert was dismissed. Due soon covers UTC midnight through the next seven UTC days and booked today covers booked or in-service records scheduled in the current UTC day. Managers also see open records without an eligible technician. Each category returns its total and up to five service links. The technician queue revalidates the report after an in-place mutation.

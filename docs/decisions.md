@@ -267,3 +267,7 @@ Log the decisions that actually shaped this codebase — at least five real trad
 - **Chose:** Apply the audited migrations to the Neon Free project `fleet-maintenance` in Singapore with the owner on the direct `verify-full` URL. Run the public API as SQL-created `fleet_app`, which does not inherit `neon_superuser`. Keep the previous Oracle build and native PostgreSQL environment for rollback. Leave the 8443 MongoDB demo running.
 - **Rejected:** A pooled runtime URL, connecting the API as the Neon owner, a new Vercel project, and changing the 8443 route.
 - **Why:** The owner applied both migrations and a repeat deploy found nothing pending. `fleet_app` could read `users` and could not write `users` or mutate `serviceEvents`. The process environment names the direct Neon host. A disposable vehicle created through the Vercel origin was present on Neon and absent from the loopback PostgreSQL database. The Vercel HTML and CSS hashes were unchanged, so no new frontend deployment was required.
+
+## Decision 45 — Add actionable work summaries to both role views
+
+Use existing service eligibility and UTC reporting policy to group work on the dashboard and technician queue. Keep exact category totals and bound returned rows at five, with links to the existing service details. Keep the overdue workload independent of alert dismissal, which is a notification preference.

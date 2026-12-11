@@ -894,3 +894,21 @@ These prompts were given in the live Hermes session after the Neon cutover. They
 
 The interface commits on `main` are `6aef7cf`, `b39717b`, `1b16b51`, `faf16ca`, `8728ea9`, `39bc6cd`, and `c5b7243`. Navigation is a navy sidebar of page links, pinned to the viewport on a wide screen and stacked above the page on a narrow one. Interactive blue is `#0f62fe`. Tailwind 4.3.5 is installed in the web workspace. The dashboard donut, line, and columns use only counts that page already loaded. The service timeline is a vertical rail with labeled rows. The note field is full width, with the character count and Add note under it. Those names were left as the tests use them. Each of those UI commits was deployed to `https://fleet-maintenance-pg-staging.vercel.app`. The prompt-log omission itself was not caught until the next message asked whether the prompts were being saved.
 
+
+## Today’s Work
+
+### Prompt
+
+> Build Today's Work per /home/radical/.local/state/fleet-maintenance/todays-work-context.md. Add bounded, role-scoped manager and technician queues with UTC booking boundaries and links to service details. Preserve the submitted logins, verify the workflows locally, log this prompt, and commit the feature.
+
+### Prompt
+
+> Tighten the Today UI copy to a short UTC label and useful empty states. In PostgreSQL keep enum comparisons index-friendly so the existing preventive due partial index remains eligible. Bound the MongoDB unassigned lookup without materializing all assignments for each record. Record the exact follow-up in the log.
+
+### Prompt
+
+> Tie the technician Today widget to Queue's mutation revision as well as navigation, so completing a record in place refreshes today's rows without reloading. Verify that refresh alongside role scoping and detail links. Record the exact prompt.
+
+### What was produced
+
+Hermes drafted the endpoint and UI before Grok stopped with HTTP 402. The two follow-up prompts were queued. Codex took over implementation at the user's request. I repaired the PostgreSQL test fixture to respect its one-open-preventive-record constraint, corrected its imports and wired the PostgreSQL work store so deep links went through the real backend. I verified the indexed due predicate, role scope, UTC cutoffs, and the manager and technician browser flows. The technician widget now refreshes after an in-place service change.

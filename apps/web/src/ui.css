@@ -47,6 +47,13 @@
 .queue form.note-form { @apply grid max-w-2xl items-stretch gap-0; }
 .note-composer { @apply grid gap-2 rounded-lg border border-line bg-surface p-4; }
 .note-composer textarea { @apply min-h-32 w-full resize-y; }
+.today-grid { @apply grid min-w-0 gap-3 lg:grid-cols-2; }
+.today-card { @apply grid min-w-0 content-start gap-2 rounded-lg border border-line bg-surface p-4; }
+.today-list { @apply m-0 grid list-none gap-3 p-0; }
+.today-list li { @apply grid min-w-0 gap-1 border-b border-line pb-3 last:border-0 last:pb-0; }
+.today-list a { overflow-wrap: anywhere; }
+.today-list .status { @apply justify-self-start; }
+.today-list time { @apply text-[0.8125rem] text-muted; }
 .metrics { @apply grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-3; }
 .metrics div, .report-card { @apply min-w-0 rounded-lg border border-line bg-surface p-4; }
 .metrics dt, .report-card span { @apply text-[0.8125rem] text-muted; }

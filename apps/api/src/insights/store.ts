@@ -6,6 +6,8 @@ import type { ServiceScope } from '../authz/policy.ts';
 import { streamServiceHistory } from '../services/export.ts';
 import type { ServiceSearchOptions } from '../services/model.ts';
 import { searchServiceRecords } from '../services/search.ts';
+import { readToday } from '../today/mongo.ts';
+import type { TodayReport } from '../today/report.ts';
 
 type ReadableScope = Exclude<ServiceScope, { kind: 'denied' }>;
 type Page = { page: number; limit: number };
@@ -16,6 +18,7 @@ export interface InsightStore {
   listOverdue(now: Date, graceDays: number, page: Page): ReturnType<typeof listOverdueAlerts>;
   dismiss(serviceRecordId: ObjectId, actorId: ObjectId, now: Date, graceDays: number): ReturnType<typeof dismissOverdueAlert>;
   readDashboard(now: Date, graceDays: number, page: Page): ReturnType<typeof readDashboard>;
+  readToday(now: Date, graceDays: number, scope: ReadableScope): Promise<TodayReport>;
   close(): Promise<void>;
 }
 
@@ -26,6 +29,7 @@ export function mongoInsights(db: Db): InsightStore {
     listOverdue: (now, graceDays, page) => listOverdueAlerts(db, now, graceDays, page),
     dismiss: (serviceRecordId, actorId, now, graceDays) => dismissOverdueAlert(db, serviceRecordId, actorId, now, graceDays),
     readDashboard: (now, graceDays, page) => readDashboard(db, now, graceDays, page),
+    readToday: (now, graceDays, scope) => readToday(db, now, graceDays, scope),
     close: async () => {},
   };
 }

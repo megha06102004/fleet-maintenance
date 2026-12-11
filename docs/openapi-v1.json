@@ -582,6 +582,22 @@
         }
       }
     },
+    "/api/v1/today": {
+      "get": {
+        "operationId": "getToday",
+        "summary": "Read today's actionable service queue",
+        "description": "One repeatable read at the request clock. Managers receive overdue, due soon, booked today, and unassigned. Technicians receive only the first three, limited to records assigned to that technician. Each category returns at most five items and an exact total. Overdue reuses preventive Due eligibility on an active vehicle before alert dismissal. Due soon is preventive Due with dueAt in the half-open UTC interval from the start of the request day until seven calendar days later. Booked today is Booked or In Service with scheduledAt in the half-open UTC day. Unassigned is an open record on an active vehicle with no assignment to a user whose role is technician; Completed is excluded. Archived vehicles are excluded. No query parameters are accepted.",
+        "security": [{ "sessionCookie": [] }],
+        "responses": {
+          "200": { "description": "Bounded role-scoped queues.", "headers": { "Cache-Control": { "$ref": "#/components/headers/NoStore" } }, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TodayReport" } } } },
+          "400": { "description": "INVALID_QUERY.", "content": { "application/problem+json": { "schema": { "$ref": "#/components/schemas/Problem" } } } },
+          "401": { "$ref": "#/components/responses/VehicleProblem", "description": "INVALID_SESSION." },
+          "403": { "$ref": "#/components/responses/VehicleProblem", "description": "FORBIDDEN." },
+          "500": { "$ref": "#/components/responses/VehicleProblem", "description": "INTERNAL_ERROR." },
+          "503": { "$ref": "#/components/responses/VehicleProblem", "description": "AUTH_UNAVAILABLE." }
+        }
+      }
+    },
     "/api/v1/dashboard": {
       "get": {
         "operationId": "getDashboard",
@@ -995,6 +1011,62 @@
           "updated": { "type": "integer", "minimum": 0, "maximum": 250 },
           "unchanged": { "type": "integer", "minimum": 0, "maximum": 250 },
           "rejected": { "type": "integer", "minimum": 0, "maximum": 250 }
+        }
+      },
+      "TodayReport": {
+        "type": "object", "additionalProperties": false,
+        "required": ["asOf", "timezone", "limit", "windows", "categories"],
+        "properties": {
+          "asOf": { "type": "string", "format": "date-time" },
+          "timezone": { "const": "UTC" },
+          "limit": { "type": "integer", "const": 5 },
+          "windows": {
+            "type": "object", "additionalProperties": false,
+            "required": ["bookedToday", "dueSoon"],
+            "properties": {
+              "bookedToday": { "$ref": "#/components/schemas/TodayWindow" },
+              "dueSoon": { "$ref": "#/components/schemas/TodayWindow" }
+            }
+          },
+          "categories": {
+            "type": "object", "additionalProperties": false,
+            "required": ["overdue", "dueSoon", "bookedToday"],
+            "properties": {
+              "overdue": { "$ref": "#/components/schemas/TodayBucket" },
+              "dueSoon": { "$ref": "#/components/schemas/TodayBucket" },
+              "bookedToday": { "$ref": "#/components/schemas/TodayBucket" },
+              "unassigned": { "$ref": "#/components/schemas/TodayBucket" }
+            }
+          }
+        }
+      },
+      "TodayWindow": {
+        "type": "object", "additionalProperties": false,
+        "required": ["start", "end"],
+        "properties": {
+          "start": { "type": "string", "format": "date-time", "description": "Inclusive UTC boundary." },
+          "end": { "type": "string", "format": "date-time", "description": "Exclusive UTC boundary." }
+        }
+      },
+      "TodayBucket": {
+        "type": "object", "additionalProperties": false,
+        "required": ["total", "items"],
+        "properties": {
+          "total": { "type": "integer", "minimum": 0 },
+          "items": { "type": "array", "maxItems": 5, "items": { "$ref": "#/components/schemas/TodayItem" } }
+        }
+      },
+      "TodayItem": {
+        "type": "object", "additionalProperties": false,
+        "required": ["serviceRecordId", "vehicleId", "registration", "description", "status", "dueAt", "scheduledAt"],
+        "properties": {
+          "serviceRecordId": { "$ref": "#/components/schemas/VehicleId" },
+          "vehicleId": { "$ref": "#/components/schemas/VehicleId" },
+          "registration": { "type": "string" },
+          "description": { "type": "string" },
+          "status": { "type": "string", "enum": ["due", "booked", "in_service"] },
+          "dueAt": { "type": ["string", "null"], "format": "date-time" },
+          "scheduledAt": { "type": ["string", "null"], "format": "date-time" }
         }
       },
       "DashboardReport": {
