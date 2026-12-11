@@ -89,3 +89,7 @@ The database does not decide technician eligibility, viewer scope, allowed statu
 `fleet_runtime` has the same table privileges as `fleetRuntime`: users select; sessions select, insert, and delete; vehicles select, insert, and update; readings and events select and insert; service records select, insert, and update; assignments select, insert, and delete; dismissals select and insert. The runtime role is not the table owner. `fleet_migrate` is the separate migration principal and is not the API identity.
 
 The public Vercel origin selects this store. Neon PostgreSQL 18 in Singapore received both migrations, then a repeat deploy found nothing pending. The SQL-created `fleet_app` role is not a member of `neon_superuser`. It could select `users` and could not insert a user or update or delete `serviceEvents` (SQLSTATE `42501`). The 8443 process still uses MongoDB.
+
+## Optional PostgreSQL demo fixtures
+
+The enrichment command reserves registrations `DEMO 101` through `DEMO 110` and uses the existing synthetic ID prefix with separate suffixes for vehicles, records, readings, and assignments. Each added vehicle has one service record and an initial reading. Completed samples also have a completion reading, a linked vehicle baseline, and a full lifecycle timeline. The command uses the existing schema and migrations.

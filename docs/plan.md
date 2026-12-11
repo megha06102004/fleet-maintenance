@@ -104,3 +104,5 @@ FM-028 took roughly 25 minutes from handoff through independent regression and b
 ## Post-submission work
 
 - Today’s Work adds role-scoped queues to the manager dashboard and technician service list. Local checks cover both stores, UTC boundaries, the preventive partial index, bounded results, service detail links and refresh after completion. Lint, typecheck, four smoke checks, 14 PostgreSQL checks for the app, two cache checks, and 57 checks in the MongoDB test run passed. Graphify 0.9.54 refreshed the local AST graph.
+
+- Demo enrichment is an opt-in PostgreSQL command. Disposable checks cover concurrent invocation, conflict rollback, an edited sample, four weeks of completion history, and unchanged reviewer account IDs and hashes. The CLI rerun passed with both password variables empty. The built PostgreSQL and MongoDB Chrome journeys passed. Both submitted logins separately passed sign-in and reload on the live Vercel origin.

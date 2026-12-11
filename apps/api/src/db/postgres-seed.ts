@@ -83,6 +83,16 @@ function completedLifecycle(recordId: ObjectId, createdAt: Date, completedAt: Da
   ];
 }
 
+async function insertEvents(client: pg.PoolClient, events: EventRow[]) {
+  for (const item of events) {
+    await client.query(`INSERT INTO "serviceEvents" (
+      id, service_record_id, sequence, actor_id, occurred_at, type, status_from, status_to, technician_id, note_text
+    ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [
+      item.id, item.recordId, item.sequence, item.actorId, item.at, item.type, item.statusFrom, item.statusTo, item.technicianId, item.note,
+    ]);
+  }
+}
+
 async function claimUser(client: pg.PoolClient, id: ObjectId, email: string, role: string, passwordHash: string) {
   const rows = await client.query<{ id: string; email_normalized: string; role: string }>(
     'SELECT id, email_normalized, role FROM users WHERE id = $1 OR email_normalized = $2',
@@ -211,13 +221,7 @@ export async function seedPostgresDemo(databaseUrl: string, input: { managerPass
         'cycleKey' in record ? record.cycleKey ?? null : null,
         'dueAt' in record ? record.dueAt ?? null : null,
       ]);
-      for (const item of record.events) {
-        await client.query(`INSERT INTO "serviceEvents" (
-          id, service_record_id, sequence, actor_id, occurred_at, type, status_from, status_to, technician_id, note_text
-        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [
-          item.id, item.recordId, item.sequence, item.actorId, item.at, item.type, item.statusFrom, item.statusTo, item.technicianId, item.note,
-        ]);
-      }
+      await insertEvents(client, record.events);
       if ('assignment' in record && record.assignment) {
         await client.query('INSERT INTO assignments (id, service_record_id, technician_id, assigned_at) VALUES ($1,$2,$3,$4)', [
           demoObjectId(`00000000000001${record.id.toHexString().slice(-2)}`).toHexString(),
@@ -258,6 +262,119 @@ export async function seedPostgresDemo(databaseUrl: string, input: { managerPass
   }
 }
 
+const extraFleet = [
+  { make: 'Ford', model: 'Transit', description: 'Overdue oil and filter service', status: 'due', dueOffset: -10 },
+  { make: 'Toyota', model: 'HiAce', description: 'Overdue safety inspection', status: 'due', dueOffset: -8, assigned: true },
+  { make: 'Mercedes-Benz', model: 'Sprinter', description: 'Scheduled preventive inspection', status: 'due', dueOffset: 2, assigned: true },
+  { make: 'Renault', model: 'Master', description: 'Upcoming preventive service', status: 'due', dueOffset: 5 },
+  { make: 'Ford', model: 'Ranger', description: 'Brake inspection appointment', status: 'booked', assigned: true },
+  { make: 'Toyota', model: 'Hilux', description: 'Investigate cabin fan noise', status: 'due' },
+  { make: 'Volkswagen', model: 'Crafter', description: 'Battery and charging system serviced', status: 'completed', completedOffset: -1 },
+  { make: 'Nissan', model: 'Navara', description: 'Rear brakes replaced', status: 'completed', completedOffset: -8 },
+  { make: 'Isuzu', model: 'D-Max', description: 'Oil and filter replaced', status: 'completed', completedOffset: -15 },
+  { make: 'Fiat', model: 'Ducato', description: 'Cooling system serviced', status: 'completed', completedOffset: -22 },
+] as const;
+
+function enrichmentId(n: number) {
+  return demoObjectId(n.toString(16).padStart(16, '0'));
+}
+
+export async function enrichPostgresDemo(databaseUrl: string, asOf: Date): Promise<SeedResult> {
+  if (!isDemoDatabase(databaseName(databaseUrl))) throw new SeedRefusal('target');
+  if (!Number.isFinite(asOf.getTime())) throw new SeedRefusal('input');
+  const pool = new pg.Pool({ connectionString: databaseUrl, max: 1, options: '-c TimeZone=UTC' });
+  try {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const managerId = ids.manager.toHexString();
+      const technicianId = ids.technician.toHexString();
+      const accounts = await client.query(
+        `SELECT id FROM users
+         WHERE (id = $1 AND email_normalized = $2 AND role = 'manager')
+            OR (id = $3 AND email_normalized = $4 AND role = 'technician')
+         ORDER BY id FOR UPDATE`,
+        [managerId, demoManagerEmail, technicianId, demoTechnicianEmail],
+      );
+      if (accounts.rowCount !== 2) throw new SeedRefusal('conflict');
+      const onDay = (offset: number) => new Date(asOf.getTime() + offset * dayMs);
+      let inserted = 0;
+      for (const [index, sample] of extraFleet.entries()) {
+        const registration = `DEMO ${101 + index}`;
+        const vehicleId = enrichmentId(0x70 + index).toHexString();
+        const recordId = enrichmentId(0x50 + index);
+        const recordKey = recordId.toHexString();
+        const dueAt = 'dueOffset' in sample ? onDay(sample.dueOffset) : null;
+        const completedAt = 'completedOffset' in sample ? onDay(sample.completedOffset) : null;
+        const createdAt = onDay('dueOffset' in sample ? sample.dueOffset - 30 : -32);
+        const intervalDays = dueAt ? 30 : 90;
+        const initialOdometer = 18_000 + index * 3_000;
+        const completedOdometer = completedAt ? initialOdometer + 750 : null;
+        const updatedAt = completedAt ?? asOf;
+        const existing = await client.query(
+          'SELECT id, registration_normalized FROM vehicles WHERE id = $1 OR registration_normalized = $2',
+          [vehicleId, registration],
+        );
+        if (existing.rowCount) {
+          if (existing.rowCount !== 1 || existing.rows[0].id !== vehicleId || existing.rows[0].registration_normalized !== registration) {
+            throw new SeedRefusal('conflict');
+          }
+          continue;
+        }
+        await client.query(`INSERT INTO vehicles (
+          id, registration_normalized, make, model, odometer, interval_days, interval_distance,
+          initial_odometer_snapshot, created_at, updated_at
+        ) VALUES ($1,$2,$3,$4,$5,$6,10000,$7,$8,$9)`, [
+          vehicleId, registration, sample.make, sample.model, completedOdometer ?? initialOdometer,
+          intervalDays, initialOdometer, createdAt, updatedAt,
+        ]);
+        const assignedAt = new Date(createdAt.getTime() + hourMs);
+        const scheduledAt = completedAt ? new Date(createdAt.getTime() + dayMs) : sample.status === 'booked' ? asOf : null;
+        const events = completedAt
+          ? completedLifecycle(recordId, createdAt, completedAt)
+          : [event(recordId, 1, createdAt, dueAt ? null : ids.manager, 'created', {})];
+        if ('assigned' in sample) {
+          events.push(event(recordId, 2, assignedAt, ids.manager, 'technicianAssigned', { technicianId: ids.technician }));
+        }
+        if (sample.status === 'booked') {
+          events.push(event(recordId, 3, asOf, ids.manager, 'statusChanged', { from: 'due', to: 'booked' }));
+        }
+        await client.query(`INSERT INTO "serviceRecords" (
+          id, vehicle_id, description, status, version, created_at, updated_at, scheduled_at,
+          completed_at, completed_odometer, kind, cycle_key, due_at
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`, [
+          recordKey, vehicleId, sample.description, sample.status, events.length, createdAt, updatedAt, scheduledAt,
+          completedAt, completedOdometer, dueAt ? 'preventive' : null, dueAt ? `demo-extra-${registration}` : null, dueAt,
+        ]);
+        await insertEvents(client, events);
+        if ('assigned' in sample) {
+          await client.query('INSERT INTO assignments (id, service_record_id, technician_id, assigned_at) VALUES ($1,$2,$3,$4)', [
+            enrichmentId(0xa0 + index).toHexString(), recordKey, technicianId, assignedAt,
+          ]);
+        }
+        await client.query(`INSERT INTO "odometerReadings" (id, vehicle_id, value, actor_id, recorded_at, effective_at, source)
+          VALUES ($1,$2,$3,$4,$5,$5,'initial')`, [enrichmentId(0x90 + index).toHexString(), vehicleId, initialOdometer, managerId, createdAt]);
+        if (completedAt) {
+          await client.query(`INSERT INTO "odometerReadings" (id, vehicle_id, value, actor_id, recorded_at, effective_at, source)
+            VALUES ($1,$2,$3,$4,$5,$5,'service_completion')`, [enrichmentId(0xb0 + index).toHexString(), vehicleId, completedOdometer, technicianId, completedAt]);
+          await client.query('UPDATE vehicles SET baseline_at = $2, baseline_odometer = $3, baseline_service_record_id = $4 WHERE id = $1',
+            [vehicleId, completedAt, completedOdometer, recordKey]);
+        }
+        inserted += 1;
+      }
+      await client.query('COMMIT');
+      return { inserted, preserved: extraFleet.length - inserted };
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
+    }
+  } finally {
+    await pool.end();
+  }
+}
+
 function refusalMessage(error: SeedRefusal) {
   if (error.code === 'input') return 'Set two distinct demo role passwords and, if used, a UTC FLEET_DEMO_AS_OF instant.';
   if (error.code === 'migration') return 'Run the database migration before seeding the demo.';
@@ -280,18 +397,20 @@ async function main() {
     process.exitCode = 1;
     return;
   }
-  if (managerPassword === undefined || technicianPassword === undefined || passwordError(managerPassword, technicianPassword)) {
-    console.error('Set two distinct demo role passwords and, if used, a UTC FLEET_DEMO_AS_OF instant.');
-    process.exitCode = 1;
-    return;
-  }
   const asOf = asOfRaw === undefined ? new Date() : /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(asOfRaw) ? new Date(asOfRaw) : null;
   if (!asOf || Number.isNaN(asOf.getTime())) {
-    console.error('Set two distinct demo role passwords and, if used, a UTC FLEET_DEMO_AS_OF instant.');
+    console.error('FLEET_DEMO_AS_OF must be a UTC instant.');
     process.exitCode = 1;
     return;
   }
+  const enrich = process.argv.includes('--enrich');
   try {
+    if (enrich) {
+      const { inserted, preserved } = await enrichPostgresDemo(url, asOf);
+      console.log(`Demo samples added: ${inserted}. Existing samples preserved: ${preserved}.`);
+      return;
+    }
+    if (managerPassword === undefined || technicianPassword === undefined) throw new SeedRefusal('input');
     await seedPostgresDemo(url, { managerPassword, technicianPassword, asOf });
     console.log('Demo seed ready.');
   } catch (error) {

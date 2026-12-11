@@ -271,3 +271,7 @@ Log the decisions that actually shaped this codebase — at least five real trad
 ## Decision 45 — Add actionable work summaries to both role views
 
 Use existing service eligibility and UTC reporting policy to group work on the dashboard and technician queue. Keep exact category totals and bound returned rows at five, with links to the existing service details. Keep the overdue workload independent of alert dismissal, which is a notification preference.
+
+## Decision 46 — Keep demo enrichment opt-in and repeatable
+
+Add fixture rows in a single transaction against the dedicated demo database. Verify and lock the two seeded accounts to serialize concurrent enrichment runs. Keep those accounts read-only in the command. Stable IDs preserve edits on rerun and a registration conflict rolls back the batch. Dates use the first run’s clock, so a booking seeded for today ages like any other appointment.

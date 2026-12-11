@@ -10,6 +10,7 @@
     "db:provision-role": "node src/db/provision-role.ts",
     "db:migrate:pg": "node src/db/postgres-migrate.ts",
     "db:seed-demo:pg": "node src/db/postgres-seed.ts",
+    "db:enrich-demo:pg": "node src/db/postgres-seed.ts --enrich",
     "db:provision-role:pg": "node src/db/postgres-provision.ts",
     "db:rehearse:pg": "node src/db/postgres-rehearse.ts",
     "test:mongo": "node --test test/*.test.mjs"
